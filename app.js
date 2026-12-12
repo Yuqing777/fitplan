@@ -228,13 +228,20 @@ function mainLoad(key, pct) {
   return `${roundTo2p5(trainingMax * pct)}kg`;
 }
 
-function buildSession(color) {
+function buildSession(color, manualFocus = "auto") {
   const counts = weeklyVolume();
+  const wantsRecovery = manualFocus === "recovery";
+  const manual = ["lower", "push", "pull"].includes(manualFocus);
 
-  if (color === "red") {
+  if (color === "red" || wantsRecovery) {
+    const reason =
+      color === "red"
+        ? "红灯：今天不安排主项。先把睡眠、疼痛和疲劳拉回来；如果出现刺痛或放射痛，建议就医。"
+        : "你手动选择了恢复日。今天不排主项，用活动度、低强度有氧和呼吸训练把状态拉回来。";
     return {
       date: todayISO(),
       type: "recovery",
+      manualFocus: wantsRecovery ? "recovery" : "auto",
       title: "恢复日 · 不练主项",
       meta: "20-30 分钟 · 低强度",
       exercises: [
@@ -243,13 +250,15 @@ function buildSession(color) {
         { name: "低强度有氧", sets: 1, reps: "20-30 分钟", load: "能说话", rir: "-", note: "游泳/单车/快走" },
         { name: "呼吸训练", sets: 1, reps: "5 分钟", load: "仰卧", rir: "-", note: "延长呼气" }
       ],
-      why: "红灯：今天不安排主项。先把睡眠、疼痛和疲劳拉回来；如果出现刺痛或放射痛，建议就医。"
+      why: reason
     };
   }
 
-  let focus = "lower";
-  if (counts.push < counts[focus]) focus = "push";
-  if (counts.pull < counts[focus]) focus = "pull";
+  let focus = manual ? manualFocus : "lower";
+  if (!manual) {
+    if (counts.push < counts[focus]) focus = "push";
+    if (counts.pull < counts[focus]) focus = "pull";
+  }
 
   let key;
   if (focus === "lower") {
@@ -282,10 +291,15 @@ function buildSession(color) {
   return {
     date: todayISO(),
     type: key,
+    manualFocus: manual ? manualFocus : "auto",
     title: template.title,
     meta: `约 ${template.minutes} 分钟 · 本周${label} ${counts[focus]} 组`,
     exercises,
-    why: `本周下肢 ${counts.lower} 组、推 ${counts.push} 组、拉 ${counts.pull} 组；今天补最少的${label}。${
+    why: `${
+      manual
+        ? `你手动选了${label}；本周下肢 ${counts.lower} 组、推 ${counts.push} 组、拉 ${counts.pull} 组。`
+        : `本周下肢 ${counts.lower} 组、推 ${counts.push} 组、拉 ${counts.pull} 组；今天补最少的${label}。`
+    }${
       color === "green"
         ? "绿灯：主项 80% e1RM，RIR 2。"
         : "黄灯：主项降 7.5%，辅项减 1 组，RIR 3。"
@@ -301,6 +315,7 @@ function renderSession() {
   }
 
   card.hidden = false;
+  byId("focusChoice").value = state.session.manualFocus || "auto";
   byId("sessionTitle").textContent = state.session.title;
   byId("sessionMeta").textContent = state.session.meta;
   byId("sessionList").innerHTML = state.session.exercises
@@ -452,10 +467,18 @@ function setupReadiness() {
       color: result.color,
       reasons: result.reasons
     };
-    state.session = buildSession(result.color);
+    state.session = buildSession(result.color, byId("focusChoice").value);
     state.lastSessionType = state.session.type;
     saveState();
     renderReadiness();
+    renderSession();
+  });
+
+  byId("focusChoice").addEventListener("change", () => {
+    if (!state.readiness) return;
+    state.session = buildSession(state.readiness.color, byId("focusChoice").value);
+    state.lastSessionType = state.session.type;
+    saveState();
     renderSession();
   });
 
