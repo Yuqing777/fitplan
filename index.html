@@ -112,53 +112,109 @@
           </div>
           <form id="logForm">
             <label class="field">
-              <span>动作</span>
-              <input id="exercise" list="exerciseList" type="text" placeholder="例如：深蹲" required />
-              <datalist id="exerciseList">
-                <option value="深蹲"></option>
-                <option value="卧推"></option>
-                <option value="海豹划船"></option>
-                <option value="罗马尼亚硬拉"></option>
-                <option value="保加利亚分腿蹲"></option>
-                <option value="引体向上"></option>
-                <option value="坐姿器械划船"></option>
-                <option value="面拉"></option>
-              </datalist>
+              <span>记录类型</span>
+              <select id="logType">
+                <option value="strength">力量训练</option>
+                <option value="cardio">有氧</option>
+              </select>
             </label>
-            <div class="grid-2">
+
+            <div id="strengthFields">
               <label class="field">
-                <span>重量 kg</span>
-                <input id="weight" type="number" min="0" step="0.5" value="100" inputmode="decimal" />
+                <span>动作</span>
+                <input id="exercise" list="exerciseList" type="text" placeholder="例如：深蹲" />
+                <datalist id="exerciseList">
+                  <option value="深蹲"></option>
+                  <option value="卧推"></option>
+                  <option value="海豹划船"></option>
+                  <option value="罗马尼亚硬拉"></option>
+                  <option value="保加利亚分腿蹲"></option>
+                  <option value="引体向上"></option>
+                  <option value="坐姿器械划船"></option>
+                  <option value="面拉"></option>
+                </datalist>
               </label>
-              <label class="field">
-                <span>次数</span>
-                <input id="reps" type="number" min="1" value="3" inputmode="numeric" />
-              </label>
+              <div class="grid-2">
+                <label class="field">
+                  <span>重量 kg</span>
+                  <input id="weight" type="number" min="0" step="0.5" value="100" inputmode="decimal" />
+                </label>
+                <label class="field">
+                  <span>次数</span>
+                  <input id="reps" type="number" min="1" value="3" inputmode="numeric" />
+                </label>
+              </div>
+              <div class="grid-2">
+                <label class="field">
+                  <span>组数</span>
+                  <input id="sets" type="number" min="1" value="3" inputmode="numeric" />
+                </label>
+                <label class="field">
+                  <span>RPE</span>
+                  <input id="rpe" type="number" min="1" max="10" step="0.5" value="8" inputmode="decimal" />
+                </label>
+              </div>
+              <div class="grid-2">
+                <label class="field">
+                  <span>侧别</span>
+                  <select id="side">
+                    <option value="both">双侧</option>
+                    <option value="left">左</option>
+                    <option value="right">右</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>疼痛 0-10</span>
+                  <input id="logPain" type="number" min="0" max="10" value="0" inputmode="numeric" />
+                </label>
+              </div>
             </div>
-            <div class="grid-2">
+
+            <div id="cardioFields" hidden>
               <label class="field">
-                <span>组数</span>
-                <input id="sets" type="number" min="1" value="3" inputmode="numeric" />
+                <span>有氧项目</span>
+                <input id="cardioName" list="cardioList" type="text" placeholder="例如：爬楼机 / 游泳" />
+                <datalist id="cardioList">
+                  <option value="爬楼机"></option>
+                  <option value="游泳"></option>
+                  <option value="单车"></option>
+                  <option value="快走"></option>
+                  <option value="划船机"></option>
+                  <option value="椭圆机"></option>
+                </datalist>
               </label>
-              <label class="field">
-                <span>RPE</span>
-                <input id="rpe" type="number" min="1" max="10" step="0.5" value="8" inputmode="decimal" />
-              </label>
+              <div class="grid-2">
+                <label class="field">
+                  <span>时长 分钟</span>
+                  <input id="cardioDuration" type="number" min="1" step="1" value="30" inputmode="numeric" />
+                </label>
+                <label class="field">
+                  <span>距离 km（可选）</span>
+                  <input id="cardioDistance" type="number" min="0" step="0.1" inputmode="decimal" placeholder="游泳/跑步填" />
+                </label>
+              </div>
+              <div class="grid-2">
+                <label class="field">
+                  <span>平均心率</span>
+                  <input id="cardioHr" type="number" min="40" max="220" step="1" inputmode="numeric" placeholder="可选" />
+                </label>
+                <label class="field">
+                  <span>消耗 kcal</span>
+                  <input id="cardioKcal" type="number" min="0" step="1" inputmode="numeric" placeholder="可选" />
+                </label>
+              </div>
+              <div class="grid-2">
+                <label class="field">
+                  <span>RPE</span>
+                  <input id="cardioRpe" type="number" min="1" max="10" step="0.5" value="6" inputmode="decimal" />
+                </label>
+                <label class="field">
+                  <span>备注</span>
+                  <input id="cardioNote" type="text" placeholder="级别/泳姿/配速" />
+                </label>
+              </div>
             </div>
-            <div class="grid-2">
-              <label class="field">
-                <span>侧别</span>
-                <select id="side">
-                  <option value="both">双侧</option>
-                  <option value="left">左</option>
-                  <option value="right">右</option>
-                </select>
-              </label>
-              <label class="field">
-                <span>疼痛 0-10</span>
-                <input id="logPain" type="number" min="0" max="10" value="0" inputmode="numeric" />
-              </label>
-            </div>
+
             <button class="primary" type="submit">保存记录</button>
           </form>
         </article>
