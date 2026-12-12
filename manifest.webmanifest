@@ -1,0 +1,19 @@
+{
+  "name": "FitPlan",
+  "short_name": "FitPlan",
+  "description": "手机优先的训练编排工具",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f1ec",
+  "theme_color": "#e85d3f",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

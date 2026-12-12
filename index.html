@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#e85d3f" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>FitPlan · 今天怎么练</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">FITPLAN</p>
+        <h1>今天怎么练</h1>
+      </div>
+      <button class="badge" id="readinessBadge" type="button">未记录</button>
+    </header>
+
+    <main>
+      <section class="view active" id="view-today">
+        <p class="date-line" id="dateLabel"></p>
+
+        <article class="card">
+          <div class="card-head">
+            <h2>今日状态</h2>
+            <span class="hint">30 秒打卡</span>
+          </div>
+          <form id="readinessForm">
+            <label class="field">
+              <span>睡眠时长（小时）</span>
+              <input id="sleepHours" type="number" min="0" max="14" step="0.5" value="7" inputmode="decimal" />
+            </label>
+
+            <label class="field range-field">
+              <span>主观疲劳 <output id="fatigueOut">5</output>/10</span>
+              <input id="fatigue" type="range" min="1" max="10" value="5" />
+            </label>
+
+            <label class="field range-field">
+              <span>肌肉酸痛 <output id="sorenessOut">3</output>/10</span>
+              <input id="soreness" type="range" min="1" max="10" value="3" />
+            </label>
+
+            <label class="field range-field">
+              <span>疼痛 <output id="painOut">0</output>/10</span>
+              <input id="pain" type="range" min="0" max="10" value="0" />
+            </label>
+
+            <label class="field">
+              <span>疼痛位置（可选）</span>
+              <input id="painLocation" type="text" placeholder="例如：左肩、腰" />
+            </label>
+
+            <button class="primary" type="submit">生成今日建议</button>
+          </form>
+        </article>
+
+        <article class="card result-card" id="readinessResult" hidden>
+          <div class="result-top">
+            <span class="dot" id="readinessDot"></span>
+            <div>
+              <p class="result-label" id="readinessLabel"></p>
+              <p class="muted" id="readinessReasons"></p>
+            </div>
+          </div>
+          <div class="advice" id="todayAdvice"></div>
+        </article>
+
+        <article class="card" id="sessionCard" hidden>
+          <div class="card-head">
+            <h2 id="sessionTitle">今日建议</h2>
+            <span class="hint" id="sessionMeta"></span>
+          </div>
+          <div class="session-list" id="sessionList"></div>
+          <p class="muted" id="sessionWhy"></p>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <h2>本周原则</h2>
+          </div>
+          <ul class="plain-list">
+            <li>减脂是主目标；运动表现是训练质量指标。</li>
+            <li>不固定星期几，按状态和时间选课。</li>
+            <li>主项 75-85% e1RM，RIR 1-2；不测试 1RM。</li>
+            <li>卧推 RPE 9 时不加重；优先动作质量。</li>
+          </ul>
+        </article>
+      </section>
+
+      <section class="view" id="view-log">
+        <article class="card">
+          <div class="card-head">
+            <h2>记一组</h2>
+            <span class="hint">重量 × 次数 × RPE</span>
+          </div>
+          <form id="logForm">
+            <label class="field">
+              <span>动作</span>
+              <input id="exercise" list="exerciseList" type="text" placeholder="例如：深蹲" required />
+              <datalist id="exerciseList">
+                <option value="深蹲"></option>
+                <option value="卧推"></option>
+                <option value="海豹划船"></option>
+                <option value="罗马尼亚硬拉"></option>
+                <option value="保加利亚分腿蹲"></option>
+                <option value="引体向上"></option>
+                <option value="坐姿器械划船"></option>
+                <option value="面拉"></option>
+              </datalist>
+            </label>
+            <div class="grid-2">
+              <label class="field">
+                <span>重量 kg</span>
+                <input id="weight" type="number" min="0" step="0.5" value="100" inputmode="decimal" />
+              </label>
+              <label class="field">
+                <span>次数</span>
+                <input id="reps" type="number" min="1" value="3" inputmode="numeric" />
+              </label>
+            </div>
+            <div class="grid-2">
+              <label class="field">
+                <span>组数</span>
+                <input id="sets" type="number" min="1" value="3" inputmode="numeric" />
+              </label>
+              <label class="field">
+                <span>RPE</span>
+                <input id="rpe" type="number" min="1" max="10" step="0.5" value="8" inputmode="decimal" />
+              </label>
+            </div>
+            <div class="grid-2">
+              <label class="field">
+                <span>侧别</span>
+                <select id="side">
+                  <option value="both">双侧</option>
+                  <option value="left">左</option>
+                  <option value="right">右</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>疼痛 0-10</span>
+                <input id="logPain" type="number" min="0" max="10" value="0" inputmode="numeric" />
+              </label>
+            </div>
+            <button class="primary" type="submit">保存记录</button>
+          </form>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <h2>最近记录</h2>
+            <span class="hint" id="logCount">0 条</span>
+          </div>
+          <div id="logList" class="log-list"></div>
+        </article>
+      </section>
+
+      <section class="view" id="view-plan">
+        <article class="card">
+          <p class="eyebrow">当前模板</p>
+          <h2>减脂期运动表现导向训练</h2>
+          <p class="muted">减脂是主目标；力量、耐力、柔韧和动作质量是训练质量指标。不预设“储备→峰值→减载”。</p>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <h2>周容量预算</h2>
+            <span class="hint">滚动窗口</span>
+          </div>
+          <table class="budget-table">
+            <thead>
+              <tr><th>动作模式</th><th>目标组数</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>下肢推</td><td>6-8</td></tr>
+              <tr><td>下肢拉 / 髋铰链</td><td>6-8</td></tr>
+              <tr><td>水平推</td><td>6-8</td></tr>
+              <tr><td>水平拉</td><td>6-8</td></tr>
+              <tr><td>垂直拉</td><td>4-6</td></tr>
+              <tr><td>后链 / 核心</td><td>4</td></tr>
+            </tbody>
+          </table>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <h2>课型菜单</h2>
+          </div>
+          <div class="session-grid">
+            <div class="session-item">
+              <strong>下肢 A</strong>
+              <span>深蹲 3×3-5 · RDL 3×6-8 · 保加利亚 3×8-10</span>
+            </div>
+            <div class="session-item">
+              <strong>上肢推</strong>
+              <span>卧推 3×3-5 · 上斜哑铃 3×8-12 · 下压 3×10-15</span>
+            </div>
+            <div class="session-item">
+              <strong>上肢拉</strong>
+              <span>海豹划船 3×5-8 · 引体 3×6-10 · 单臂划船 3×8-12</span>
+            </div>
+            <div class="session-item">
+              <strong>下肢 B</strong>
+              <span>硬拉/腿举 3×5-8 · 腿弯举 3×10-15 · 核心 3 组</span>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <section class="view" id="view-settings">
+        <article class="card">
+          <div class="card-head">
+            <h2>档案</h2>
+          </div>
+          <form id="profileForm">
+            <div class="grid-2">
+              <label class="field">
+                <span>身高 cm</span>
+                <input id="heightCm" type="number" min="100" max="250" value="178" />
+              </label>
+              <label class="field">
+                <span>体重 kg（参考）</span>
+                <input id="weightKg" type="number" min="30" max="250" step="0.1" value="88" />
+              </label>
+            </div>
+            <label class="field">
+              <span>当前目标</span>
+              <select id="goal">
+                <option value="fat_loss">减脂</option>
+                <option value="strength">力量举</option>
+                <option value="crossfit">CrossFit</option>
+                <option value="health_performance">健康体能</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>每周最低训练次数</span>
+              <input id="minSessions" type="number" min="1" max="7" value="3" />
+            </label>
+            <button class="primary" type="submit">保存档案</button>
+          </form>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <h2>数据</h2>
+            <span class="hint">只存本机</span>
+          </div>
+          <p class="muted">换手机或清浏览器数据前，先导出备份。</p>
+          <div class="button-row">
+            <button class="secondary" id="exportBtn" type="button">导出备份</button>
+            <label class="secondary file-label">
+              导入备份
+              <input id="importFile" type="file" accept="application/json" hidden />
+            </label>
+          </div>
+          <button class="danger" id="clearBtn" type="button">清空本机数据</button>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <h2>华为健康</h2>
+          </div>
+          <p class="muted">MVP 使用官方导出 zip 批量导入；不做直连。导出慢就后台跑，不阻塞训练记录。</p>
+        </article>
+      </section>
+    </main>
+
+    <nav class="tabbar" aria-label="主导航">
+      <button class="tab active" data-view="today" type="button"><span>今日</span></button>
+      <button class="tab" data-view="log" type="button"><span>记录</span></button>
+      <button class="tab" data-view="plan" type="button"><span>计划</span></button>
+      <button class="tab" data-view="settings" type="button"><span>设置</span></button>
+    </nav>
+  </div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>

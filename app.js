@@ -1,0 +1,567 @@
+const STORAGE_KEY = "fitplan-state-v1";
+
+const defaultState = {
+  profile: {
+    heightCm: 178,
+    weightKg: 88,
+    goal: "fat_loss",
+    minSessionsPerWeek: 3
+  },
+  readiness: null,
+  logs: [],
+  trainingMax: {
+    squat: 160,
+    bench: 110,
+    row: 90
+  },
+  session: null,
+  lastSessionType: null
+};
+
+let state = loadState();
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return structuredClone(defaultState);
+    const parsed = JSON.parse(raw);
+    return {
+      ...structuredClone(defaultState),
+      ...parsed,
+      profile: { ...defaultState.profile, ...(parsed.profile || {}) },
+      trainingMax: { ...defaultState.trainingMax, ...(parsed.trainingMax || {}) },
+      logs: Array.isArray(parsed.logs) ? parsed.logs : []
+    };
+  } catch {
+    return structuredClone(defaultState);
+  }
+}
+
+function saveState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // 本地存储不可用时，应用仍可本次使用
+  }
+}
+
+function byId(id) {
+  return document.getElementById(id);
+}
+
+function todayISO() {
+  const d = new Date();
+  const offset = d.getTimezoneOffset();
+  const local = new Date(d.getTime() - offset * 60000);
+  return local.toISOString().slice(0, 10);
+}
+
+function formatDate(iso) {
+  const d = new Date(`${iso}T12:00:00`);
+  return new Intl.DateTimeFormat("zh-CN", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    weekday: "long"
+  }).format(d);
+}
+
+function computeReadiness({ sleep, fatigue, soreness, pain }) {
+  let color = "green";
+  const reasons = [];
+
+  if (sleep < 5) {
+    color = "red";
+    reasons.push("睡眠不足 5 小时");
+  }
+  if (fatigue >= 9) {
+    color = "red";
+    reasons.push("主观疲劳 ≥ 9");
+  }
+  if (pain >= 4) {
+    color = "red";
+    reasons.push("疼痛 ≥ 4，且可能改变动作");
+  }
+
+  if (color !== "red") {
+    if (sleep < 6) {
+      color = "yellow";
+      reasons.push("睡眠 5-6 小时");
+    }
+    if (fatigue >= 7) {
+      color = "yellow";
+      reasons.push("主观疲劳 7-8");
+    }
+    if (soreness >= 4) {
+      color = "yellow";
+      reasons.push("肌肉酸痛 ≥ 4");
+    }
+    if (pain >= 2) {
+      color = "yellow";
+      reasons.push("轻度疼痛 2-3");
+    }
+  }
+
+  if (reasons.length === 0) reasons.push("睡眠、疲劳、酸痛、疼痛均在可接受范围");
+  return { color, reasons };
+}
+
+function adviceFor(color) {
+  if (color === "red") {
+    return "今天不做主项。改技术练习、活动度或低强度有氧；如果出现刺痛或放射痛，建议就医。";
+  }
+  if (color === "yellow") {
+    return "主项降 5-10%，辅项减 1 组。不做力竭，RIR 至少留 2 次。优先动作质量，不追重量。";
+  }
+  return "按计划练。主项 75-85% e1RM，3-6 次，RIR 1-2；今天优先深蹲/卧推的动作质量。";
+}
+
+const EXERCISE_PATTERN = {
+  "深蹲": "squat",
+  "暂停深蹲": "squat",
+  "前蹲": "squat",
+  "腿举": "squat",
+  "保加利亚分腿蹲": "single_leg",
+  "箭步蹲": "single_leg",
+  "罗马尼亚硬拉": "hinge",
+  "直腿硬拉": "hinge",
+  "硬拉": "hinge",
+  "腿弯举": "hinge",
+  "臀桥": "hinge",
+  "卧推": "horizontal_push",
+  "暂停卧推": "horizontal_push",
+  "上斜哑铃卧推": "horizontal_push",
+  "双杠臂屈伸": "horizontal_push",
+  "推举": "vertical_push",
+  "哑铃肩推": "vertical_push",
+  "海豹划船": "horizontal_pull",
+  "胸垫上斜哑铃划船": "horizontal_pull",
+  "坐姿划船": "horizontal_pull",
+  "单臂哑铃划船": "horizontal_pull",
+  "杠铃划船": "horizontal_pull",
+  "引体向上": "vertical_pull",
+  "高位下拉": "vertical_pull",
+  "绳索下压": "arms",
+  "绳索弯举": "arms",
+  "侧平举": "shoulders",
+  "面拉": "shoulders",
+  "卷腹": "core",
+  "平板支撑": "core"
+};
+
+const SESSION_TEMPLATES = {
+  lowerA: {
+    title: "下肢 A · 深蹲主导",
+    minutes: 60,
+    exercises: [
+      { name: "深蹲", type: "main", tmKey: "squat", reps: "5", note: "主项 · 动作质量优先" },
+      { name: "罗马尼亚硬拉", type: "accessory", reps: "8", load: "70kg", note: "髋主导，腰不代偿" },
+      { name: "保加利亚分腿蹲", type: "accessory", reps: "10/侧", load: "自重/10kg", note: "左腿先做" },
+      { name: "腿弯举", type: "accessory", reps: "12", load: "中等", note: "离心 3 秒" },
+      { name: "卷腹", type: "accessory", reps: "12", load: "自重", note: "呼气收紧" }
+    ]
+  },
+  lowerB: {
+    title: "下肢 B · 腿举主导",
+    minutes: 55,
+    exercises: [
+      { name: "腿举", type: "main", reps: "12", load: "80kg", note: "主项 · 不锁死膝盖" },
+      { name: "罗马尼亚硬拉", type: "accessory", reps: "8", load: "65kg", note: "比 A 日轻一点" },
+      { name: "保加利亚分腿蹲", type: "accessory", reps: "10/侧", load: "自重", note: "左腿先做" },
+      { name: "腿弯举", type: "accessory", reps: "12", load: "中等", note: "控制离心" },
+      { name: "平板支撑", type: "accessory", reps: "30-40 秒", load: "自重", note: "不要塌腰" }
+    ]
+  },
+  upperPush: {
+    title: "上肢推 · 卧推主导",
+    minutes: 55,
+    exercises: [
+      { name: "卧推", type: "main", tmKey: "bench", reps: "5", note: "主项 · 肩胛稳定" },
+      { name: "上斜哑铃卧推", type: "accessory", reps: "8", load: "25kg/侧", note: "不追求力竭" },
+      { name: "绳索下压", type: "accessory", reps: "12", load: "60kg", note: "肘固定" },
+      { name: "侧平举", type: "accessory", reps: "12", load: "7.5kg", note: "轻重量，不耸肩" },
+      { name: "面拉", type: "accessory", reps: "15", load: "20kg", note: "肩后束" }
+    ]
+  },
+  upperPull: {
+    title: "上肢拉 · 海豹划船主导",
+    minutes: 55,
+    exercises: [
+      { name: "海豹划船", type: "main", tmKey: "row", reps: "6", note: "主项 · 胸垫支撑" },
+      { name: "引体向上", type: "accessory", reps: "8", load: "自重", note: "做不了就高位下拉" },
+      { name: "单臂哑铃划船", type: "accessory", reps: "8/侧", load: "27.5kg", note: "左臂先做" },
+      { name: "坐姿划船", type: "accessory", reps: "10", load: "60kg", note: "肩胛后缩" },
+      { name: "绳索弯举", type: "accessory", reps: "12", load: "中等", note: "不借力" }
+    ]
+  }
+};
+
+function patternFor(exercise) {
+  return EXERCISE_PATTERN[exercise] || "other";
+}
+
+function weeklyVolume() {
+  const since = new Date();
+  since.setDate(since.getDate() - 6);
+  const sinceISO = since.toISOString().slice(0, 10);
+  const counts = { lower: 0, push: 0, pull: 0 };
+
+  for (const log of state.logs) {
+    if (!log.date || log.date < sinceISO) continue;
+    const pattern = patternFor(log.exercise);
+    const sets = Number(log.sets) || 0;
+    if (["squat", "hinge", "single_leg"].includes(pattern)) counts.lower += sets;
+    else if (["horizontal_push", "vertical_push"].includes(pattern)) counts.push += sets;
+    else if (["horizontal_pull", "vertical_pull"].includes(pattern)) counts.pull += sets;
+  }
+
+  return counts;
+}
+
+function roundTo2p5(value) {
+  return Math.round(value / 2.5) * 2.5;
+}
+
+function mainLoad(key, pct) {
+  const trainingMax = Number(state.trainingMax?.[key]) || 0;
+  if (!trainingMax) return "按感觉";
+  return `${roundTo2p5(trainingMax * pct)}kg`;
+}
+
+function buildSession(color) {
+  const counts = weeklyVolume();
+
+  if (color === "red") {
+    return {
+      date: todayISO(),
+      type: "recovery",
+      title: "恢复日 · 不练主项",
+      meta: "20-30 分钟 · 低强度",
+      exercises: [
+        { name: "胸椎旋转", sets: 2, reps: "8/侧", load: "自重", rir: "-", note: "慢，不憋气" },
+        { name: "髋关节活动度", sets: 2, reps: "8/侧", load: "自重", rir: "-", note: "无痛范围" },
+        { name: "低强度有氧", sets: 1, reps: "20-30 分钟", load: "能说话", rir: "-", note: "游泳/单车/快走" },
+        { name: "呼吸训练", sets: 1, reps: "5 分钟", load: "仰卧", rir: "-", note: "延长呼气" }
+      ],
+      why: "红灯：今天不安排主项。先把睡眠、疼痛和疲劳拉回来；如果出现刺痛或放射痛，建议就医。"
+    };
+  }
+
+  let focus = "lower";
+  if (counts.push < counts[focus]) focus = "push";
+  if (counts.pull < counts[focus]) focus = "pull";
+
+  let key;
+  if (focus === "lower") {
+    key = state.lastSessionType === "lowerA" ? "lowerB" : "lowerA";
+  } else if (focus === "push") {
+    key = "upperPush";
+  } else {
+    key = "upperPull";
+  }
+
+  const template = SESSION_TEMPLATES[key];
+  const pct = color === "green" ? 0.8 : 0.725;
+  const accessorySets = color === "green" ? 3 : 2;
+
+  const exercises = template.exercises.map((exercise) => {
+    const sets = exercise.type === "main" ? 3 : accessorySets;
+    let load = exercise.load || "";
+    if (exercise.type === "main" && exercise.tmKey) {
+      load = mainLoad(exercise.tmKey, pct);
+    }
+    return {
+      ...exercise,
+      sets,
+      load,
+      rir: exercise.type === "main" ? (color === "green" ? "2" : "3") : (color === "green" ? "1-2" : "2")
+    };
+  });
+
+  const label = { lower: "下肢", push: "推", pull: "拉" }[focus];
+  return {
+    date: todayISO(),
+    type: key,
+    title: template.title,
+    meta: `约 ${template.minutes} 分钟 · 本周${label} ${counts[focus]} 组`,
+    exercises,
+    why: `本周下肢 ${counts.lower} 组、推 ${counts.push} 组、拉 ${counts.pull} 组；今天补最少的${label}。${
+      color === "green"
+        ? "绿灯：主项 80% e1RM，RIR 2。"
+        : "黄灯：主项降 7.5%，辅项减 1 组，RIR 3。"
+    }`
+  };
+}
+
+function renderSession() {
+  const card = byId("sessionCard");
+  if (!state.session || state.session.date !== todayISO()) {
+    card.hidden = true;
+    return;
+  }
+
+  card.hidden = false;
+  byId("sessionTitle").textContent = state.session.title;
+  byId("sessionMeta").textContent = state.session.meta;
+  byId("sessionList").innerHTML = state.session.exercises
+    .map((exercise) => {
+      const dose = `${exercise.sets} × ${exercise.reps}`;
+      const detail = [exercise.load, exercise.rir !== "-" ? `RIR ${exercise.rir}` : ""]
+        .filter(Boolean)
+        .join(" · ");
+      return `
+        <div class="exercise-row">
+          <div>
+            <strong>${escapeHtml(exercise.name)}</strong>
+            <div class="muted">${escapeHtml(exercise.note || "")}</div>
+          </div>
+          <div class="exercise-dose">
+            <strong>${escapeHtml(dose)}</strong>
+            <span>${escapeHtml(detail)}</span>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+  byId("sessionWhy").textContent = state.session.why;
+}
+
+function renderDate() {
+  byId("dateLabel").textContent = formatDate(todayISO());
+}
+
+function renderReadiness() {
+  const badge = byId("readinessBadge");
+  const card = byId("readinessResult");
+  badge.className = "badge";
+  card.hidden = true;
+
+  if (!state.readiness) {
+    badge.textContent = "未记录";
+    return;
+  }
+
+  const { color, reasons, sleep, fatigue, soreness, pain } = state.readiness;
+  badge.textContent = color === "green" ? "绿" : color === "yellow" ? "黄" : "红";
+  badge.classList.add(color);
+  card.hidden = false;
+  byId("readinessDot").className = `dot ${color}`;
+  byId("readinessLabel").textContent =
+    color === "green" ? "绿灯：按计划执行" : color === "yellow" ? "黄灯：降级执行" : "红灯：停主项";
+  byId("readinessReasons").textContent = reasons.join("；");
+  byId("todayAdvice").textContent = adviceFor(color);
+
+  byId("sleepHours").value = sleep;
+  byId("fatigue").value = fatigue;
+  byId("soreness").value = soreness;
+  byId("pain").value = pain;
+  byId("fatigueOut").textContent = fatigue;
+  byId("sorenessOut").textContent = soreness;
+  byId("painOut").textContent = pain;
+}
+
+function renderLogs() {
+  const list = byId("logList");
+  const count = byId("logCount");
+  count.textContent = `${state.logs.length} 条`;
+
+  if (state.logs.length === 0) {
+    list.innerHTML = '<p class="empty">还没有记录。练完一组就记，30 秒。</p>';
+    return;
+  }
+
+  list.innerHTML = state.logs
+    .slice(0, 10)
+    .map((log) => {
+      const side = log.side === "left" ? "左" : log.side === "right" ? "右" : "双侧";
+      return `
+        <div class="log-item">
+          <div>
+            <strong>${escapeHtml(log.exercise)}</strong>
+            <div class="muted">${log.weight}kg × ${log.reps} × ${log.sets} 组 · RPE ${log.rpe} · ${side}</div>
+          </div>
+          <div class="log-meta">${log.date}${log.pain > 0 ? ` · 痛 ${log.pain}` : ""}</div>
+        </div>
+      `;
+    })
+    .join("");
+}
+
+function renderProfile() {
+  const p = state.profile;
+  byId("heightCm").value = p.heightCm ?? "";
+  byId("weightKg").value = p.weightKg ?? "";
+  byId("goal").value = p.goal;
+  byId("minSessions").value = p.minSessionsPerWeek ?? 3;
+}
+
+function renderAll() {
+  renderDate();
+  renderReadiness();
+  renderSession();
+  renderLogs();
+  renderProfile();
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (char) => {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char];
+  });
+}
+
+function setupTabs() {
+  document.querySelectorAll(".tab").forEach((tab) => {
+    tab.addEventListener("click", () => {
+      document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t === tab));
+      document.querySelectorAll(".view").forEach((view) => view.classList.remove("active"));
+      byId(`view-${tab.dataset.view}`).classList.add("active");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  });
+}
+
+function setupReadiness() {
+  const fatigue = byId("fatigue");
+  const soreness = byId("soreness");
+  const pain = byId("pain");
+
+  const syncOutputs = () => {
+    byId("fatigueOut").textContent = fatigue.value;
+    byId("sorenessOut").textContent = soreness.value;
+    byId("painOut").textContent = pain.value;
+  };
+
+  [fatigue, soreness, pain].forEach((input) => input.addEventListener("input", syncOutputs));
+
+  byId("readinessForm").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const sleep = Number(byId("sleepHours").value) || 0;
+    const result = computeReadiness({
+      sleep,
+      fatigue: Number(fatigue.value),
+      soreness: Number(soreness.value),
+      pain: Number(pain.value)
+    });
+    state.readiness = {
+      date: todayISO(),
+      sleep,
+      fatigue: Number(fatigue.value),
+      soreness: Number(soreness.value),
+      pain: Number(pain.value),
+      painLocation: byId("painLocation").value.trim(),
+      color: result.color,
+      reasons: result.reasons
+    };
+    state.session = buildSession(result.color);
+    state.lastSessionType = state.session.type;
+    saveState();
+    renderReadiness();
+    renderSession();
+  });
+
+  syncOutputs();
+}
+
+function setupLogForm() {
+  byId("logForm").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const exercise = byId("exercise").value.trim();
+    if (!exercise) return;
+
+    const log = {
+      id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+      date: todayISO(),
+      exercise,
+      weight: Number(byId("weight").value) || 0,
+      reps: Number(byId("reps").value) || 0,
+      sets: Number(byId("sets").value) || 1,
+      rpe: Number(byId("rpe").value) || 8,
+      side: byId("side").value,
+      pain: Number(byId("logPain").value) || 0
+    };
+
+    state.logs.unshift(log);
+    saveState();
+    renderLogs();
+    byId("logForm").reset();
+    byId("rpe").value = 8;
+  });
+}
+
+function setupProfile() {
+  byId("profileForm").addEventListener("submit", (event) => {
+    event.preventDefault();
+    state.profile = {
+      ...state.profile,
+      heightCm: Number(byId("heightCm").value) || null,
+      weightKg: Number(byId("weightKg").value) || null,
+      goal: byId("goal").value,
+      minSessionsPerWeek: Number(byId("minSessions").value) || 3
+    };
+    saveState();
+    renderProfile();
+    const button = event.submitter;
+    if (button) {
+      const original = button.textContent;
+      button.textContent = "已保存";
+      setTimeout(() => { button.textContent = original; }, 1200);
+    }
+  });
+}
+
+function setupData() {
+  byId("exportBtn").addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `fitplan-backup-${todayISO()}.json`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  });
+
+  byId("importFile").addEventListener("change", async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      if (!parsed.profile || !Array.isArray(parsed.logs)) throw new Error("格式不对");
+      state = {
+        ...structuredClone(defaultState),
+        ...parsed,
+        profile: { ...defaultState.profile, ...(parsed.profile || {}) },
+        logs: parsed.logs
+      };
+      saveState();
+      renderAll();
+      alert("导入成功");
+    } catch {
+      alert("导入失败：请选择 FitPlan 导出的 JSON 备份");
+    } finally {
+      event.target.value = "";
+    }
+  });
+
+  byId("clearBtn").addEventListener("click", () => {
+    if (!confirm("确定清空本机所有 FitPlan 数据？建议先导出备份。")) return;
+    state = structuredClone(defaultState);
+    saveState();
+    renderAll();
+  });
+}
+
+function registerServiceWorker() {
+  if (!("serviceWorker" in navigator)) return;
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  });
+}
+
+setupTabs();
+setupReadiness();
+setupLogForm();
+setupProfile();
+setupData();
+renderAll();
+registerServiceWorker();
