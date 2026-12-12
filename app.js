@@ -208,6 +208,7 @@ function weeklyVolume() {
 
   for (const log of state.logs) {
     if (!log.date || log.date < sinceISO) continue;
+    if (log.type === "cardio") continue;
     const pattern = patternFor(log.exercise);
     const sets = Number(log.sets) || 0;
     if (["squat", "hinge", "single_leg"].includes(pattern)) counts.lower += sets;
@@ -216,6 +217,15 @@ function weeklyVolume() {
   }
 
   return counts;
+}
+
+function weeklyCardioMinutes() {
+  const since = new Date();
+  since.setDate(since.getDate() - 6);
+  const sinceISO = since.toISOString().slice(0, 10);
+  return state.logs
+    .filter((log) => log.type === "cardio" && log.date && log.date >= sinceISO)
+    .reduce((sum, log) => sum + (Number(log.duration) || 0), 0);
 }
 
 function roundTo2p5(value) {
@@ -378,7 +388,8 @@ function renderReadiness() {
 function renderLogs() {
   const list = byId("logList");
   const count = byId("logCount");
-  count.textContent = `${state.logs.length} 条`;
+  const cardioMinutes = weeklyCardioMinutes();
+  count.textContent = `${state.logs.length} 条${cardioMinutes ? ` · 本周有氧 ${cardioMinutes} 分钟` : ""}`;
 
   if (state.logs.length === 0) {
     list.innerHTML = '<p class="empty">还没有记录。练完一组就记，30 秒。</p>';
@@ -388,6 +399,21 @@ function renderLogs() {
   list.innerHTML = state.logs
     .slice(0, 10)
     .map((log) => {
+      if (log.type === "cardio") {
+        const parts = [`${log.duration} 分钟`];
+        if (log.distance) parts.push(`${log.distance} km`);
+        if (log.avgHr) parts.push(`${log.avgHr} bpm`);
+        if (log.rpe) parts.push(`RPE ${log.rpe}`);
+        return `
+          <div class="log-item">
+            <div>
+              <strong>${escapeHtml(log.exercise)}</strong>
+              <div class="muted">${parts.join(" · ")}</div>
+            </div>
+            <div class="log-meta">${log.date}${log.kcal ? ` · ${log.kcal} kcal` : ""}${log.note ? `<br>${escapeHtml(log.note)}` : ""}</div>
+          </div>
+        `;
+      }
       const side = log.side === "left" ? "左" : log.side === "right" ? "右" : "双侧";
       return `
         <div class="log-item">
@@ -486,28 +512,75 @@ function setupReadiness() {
 }
 
 function setupLogForm() {
+  const typeSelect = byId("logType");
+  const strengthFields = byId("strengthFields");
+  const cardioFields = byId("cardioFields");
+
+  const syncLogType = () => {
+    const isCardio = typeSelect.value === "cardio";
+    strengthFields.hidden = isCardio;
+    cardioFields.hidden = !isCardio;
+  };
+
+  typeSelect.addEventListener("change", syncLogType);
+  syncLogType();
+
   byId("logForm").addEventListener("submit", (event) => {
     event.preventDefault();
-    const exercise = byId("exercise").value.trim();
-    if (!exercise) return;
+    const type = typeSelect.value;
+    const id = crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
 
-    const log = {
-      id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
-      date: todayISO(),
-      exercise,
-      weight: Number(byId("weight").value) || 0,
-      reps: Number(byId("reps").value) || 0,
-      sets: Number(byId("sets").value) || 1,
-      rpe: Number(byId("rpe").value) || 8,
-      side: byId("side").value,
-      pain: Number(byId("logPain").value) || 0
-    };
+    if (type === "cardio") {
+      const exercise = byId("cardioName").value.trim();
+      const duration = Number(byId("cardioDuration").value) || 0;
+      if (!exercise) {
+        byId("cardioName").focus();
+        return;
+      }
+      if (!duration) {
+        byId("cardioDuration").focus();
+        return;
+      }
 
-    state.logs.unshift(log);
+      state.logs.unshift({
+        id,
+        date: todayISO(),
+        type: "cardio",
+        exercise,
+        duration,
+        distance: Number(byId("cardioDistance").value) || 0,
+        avgHr: Number(byId("cardioHr").value) || 0,
+        kcal: Number(byId("cardioKcal").value) || 0,
+        rpe: Number(byId("cardioRpe").value) || 6,
+        note: byId("cardioNote").value.trim()
+      });
+    } else {
+      const exercise = byId("exercise").value.trim();
+      if (!exercise) {
+        byId("exercise").focus();
+        return;
+      }
+
+      state.logs.unshift({
+        id,
+        date: todayISO(),
+        type: "strength",
+        exercise,
+        weight: Number(byId("weight").value) || 0,
+        reps: Number(byId("reps").value) || 0,
+        sets: Number(byId("sets").value) || 1,
+        rpe: Number(byId("rpe").value) || 8,
+        side: byId("side").value,
+        pain: Number(byId("logPain").value) || 0
+      });
+    }
+
     saveState();
     renderLogs();
     byId("logForm").reset();
     byId("rpe").value = 8;
+    byId("cardioRpe").value = 6;
+    syncLogType();
   });
 }
 
