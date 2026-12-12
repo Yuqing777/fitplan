@@ -121,6 +121,9 @@ const EXERCISE_PATTERN = {
   "暂停深蹲": "squat",
   "前蹲": "squat",
   "腿举": "squat",
+  "哈克深蹲": "squat",
+  "史密斯深蹲": "squat",
+  "腿屈伸": "squat",
   "保加利亚分腿蹲": "single_leg",
   "箭步蹲": "single_leg",
   "罗马尼亚硬拉": "hinge",
@@ -128,15 +131,21 @@ const EXERCISE_PATTERN = {
   "硬拉": "hinge",
   "腿弯举": "hinge",
   "臀桥": "hinge",
+  "臀推": "hinge",
   "卧推": "horizontal_push",
   "暂停卧推": "horizontal_push",
   "上斜哑铃卧推": "horizontal_push",
+  "哑铃卧推": "horizontal_push",
+  "器械推胸": "horizontal_push",
+  "史密斯卧推": "horizontal_push",
   "双杠臂屈伸": "horizontal_push",
   "推举": "vertical_push",
   "哑铃肩推": "vertical_push",
   "海豹划船": "horizontal_pull",
   "胸垫上斜哑铃划船": "horizontal_pull",
+  "胸支撑划船": "horizontal_pull",
   "坐姿划船": "horizontal_pull",
+  "坐姿绳索划船": "horizontal_pull",
   "单臂哑铃划船": "horizontal_pull",
   "杠铃划船": "horizontal_pull",
   "引体向上": "vertical_pull",
@@ -200,6 +209,13 @@ function patternFor(exercise) {
   return EXERCISE_PATTERN[exercise] || "other";
 }
 
+function volumeGroup(pattern) {
+  if (["lower", "squat", "hinge", "single_leg"].includes(pattern)) return "lower";
+  if (["push", "horizontal_push", "vertical_push"].includes(pattern)) return "push";
+  if (["pull", "horizontal_pull", "vertical_pull"].includes(pattern)) return "pull";
+  return null;
+}
+
 function weeklyVolume() {
   const since = new Date();
   since.setDate(since.getDate() - 6);
@@ -209,11 +225,10 @@ function weeklyVolume() {
   for (const log of state.logs) {
     if (!log.date || log.date < sinceISO) continue;
     if (log.type === "cardio") continue;
-    const pattern = patternFor(log.exercise);
+    const pattern = log.pattern || patternFor(log.exercise);
+    const group = volumeGroup(pattern);
     const sets = Number(log.sets) || 0;
-    if (["squat", "hinge", "single_leg"].includes(pattern)) counts.lower += sets;
-    else if (["horizontal_push", "vertical_push"].includes(pattern)) counts.push += sets;
-    else if (["horizontal_pull", "vertical_pull"].includes(pattern)) counts.pull += sets;
+    if (group) counts[group] += sets;
   }
 
   return counts;
@@ -419,7 +434,7 @@ function renderLogs() {
         <div class="log-item">
           <div>
             <strong>${escapeHtml(log.exercise)}</strong>
-            <div class="muted">${log.weight}kg × ${log.reps} × ${log.sets} 组 · RPE ${log.rpe} · ${side}</div>
+            <div class="muted">${log.weight}kg × ${log.reps} × ${log.sets} 组 · RPE ${log.rpe} · ${side}${log.note ? ` · ${escapeHtml(log.note)}` : ""}</div>
           </div>
           <div class="log-meta">${log.date}${log.pain > 0 ? ` · 痛 ${log.pain}` : ""}</div>
         </div>
@@ -561,17 +576,20 @@ function setupLogForm() {
         return;
       }
 
+      const manualPattern = byId("logPattern").value;
       state.logs.unshift({
         id,
         date: todayISO(),
         type: "strength",
         exercise,
+        pattern: manualPattern === "auto" ? patternFor(exercise) : manualPattern,
         weight: Number(byId("weight").value) || 0,
         reps: Number(byId("reps").value) || 0,
         sets: Number(byId("sets").value) || 1,
         rpe: Number(byId("rpe").value) || 8,
         side: byId("side").value,
-        pain: Number(byId("logPain").value) || 0
+        pain: Number(byId("logPain").value) || 0,
+        note: byId("logNote").value.trim()
       });
     }
 
