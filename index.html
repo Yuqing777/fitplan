@@ -122,18 +122,42 @@
             <div id="strengthFields">
               <label class="field">
                 <span>动作</span>
-                <input id="exercise" list="exerciseList" type="text" placeholder="例如：深蹲" />
+                <input id="exercise" list="exerciseList" type="text" placeholder="直接输入动作，例如：腿举 / 哑铃卧推" />
                 <datalist id="exerciseList">
                   <option value="深蹲"></option>
                   <option value="卧推"></option>
                   <option value="海豹划船"></option>
                   <option value="罗马尼亚硬拉"></option>
                   <option value="保加利亚分腿蹲"></option>
+                  <option value="腿举"></option>
+                  <option value="哈克深蹲"></option>
+                  <option value="哑铃卧推"></option>
+                  <option value="器械推胸"></option>
                   <option value="引体向上"></option>
-                  <option value="坐姿器械划船"></option>
+                  <option value="高位下拉"></option>
+                  <option value="坐姿绳索划船"></option>
                   <option value="面拉"></option>
                 </datalist>
+                <small class="hint">可以自己输入，下面只是常用建议，不是固定选项。</small>
               </label>
+              <div class="grid-2">
+                <label class="field">
+                  <span>动作归类</span>
+                  <select id="logPattern">
+                    <option value="auto">自动识别</option>
+                    <option value="lower">下肢</option>
+                    <option value="push">推</option>
+                    <option value="pull">拉</option>
+                    <option value="core">核心</option>
+                    <option value="other">其他</option>
+                  </select>
+                  <small class="hint">没识别到的替代动作，选一个归类就会计入周容量。</small>
+                </label>
+                <label class="field">
+                  <span>备注</span>
+                  <input id="logNote" type="text" placeholder="器械/变式/左右差异" />
+                </label>
+              </div>
               <div class="grid-2">
                 <label class="field">
                   <span>重量 kg</span>
