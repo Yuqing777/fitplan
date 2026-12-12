@@ -2,9 +2,11 @@
 
 手机优先的训练编排 PWA。
 
+线上地址：https://yuqing777.github.io/fitplan/
+
 ## 使用
 
-打开 GitHub Pages 地址，先做今日 readiness 打卡，保存后生成今日建议课。
+打开线上地址，先做今日 readiness 打卡，保存后生成今日建议课。
 
 数据只保存在浏览器本地（localStorage）。在「我的」里可以导出/导入 JSON 备份。
 
