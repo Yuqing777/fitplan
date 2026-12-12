@@ -1,4 +1,4 @@
-const CACHE_NAME = "fitplan-v2";
+const CACHE_NAME = "fitplan-v3";
 const ASSETS = [
   "./",
   "./index.html",
