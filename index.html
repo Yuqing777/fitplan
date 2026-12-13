@@ -82,6 +82,29 @@
           <div class="advice" id="todayAdvice"></div>
         </article>
 
+        <article class="card">
+          <div class="card-head">
+            <h2>今天休息？</h2>
+            <span class="hint">休息也要记</span>
+          </div>
+          <p class="muted">计划休息就标一下，日历会显示“休”，不会当成漏练。</p>
+          <div class="rest-controls">
+            <label class="field">
+              <span>原因</span>
+              <select id="restReason">
+                <option value="计划休息">计划休息</option>
+                <option value="睡眠不足">睡眠不足</option>
+                <option value="疼痛或不适">疼痛或不适</option>
+                <option value="工作太忙">工作太忙</option>
+                <option value="出差">出差</option>
+                <option value="其他">其他</option>
+              </select>
+            </label>
+            <button class="secondary" id="restBtn" type="button">标记今天休息</button>
+          </div>
+          <p class="hint" id="restStatus"></p>
+        </article>
+
         <article class="card" id="sessionCard" hidden>
           <div class="card-head">
             <h2 id="sessionTitle">今日建议</h2>
@@ -252,6 +275,36 @@
         </article>
       </section>
 
+      <section class="view" id="view-calendar">
+        <article class="card">
+          <div class="card-head">
+            <h2>训练日历</h2>
+            <span class="hint" id="calendarMonthLabel"></span>
+          </div>
+          <div class="calendar-nav">
+            <button class="secondary" id="prevMonth" type="button">上个月</button>
+            <button class="secondary" id="thisMonth" type="button">本月</button>
+            <button class="secondary" id="nextMonth" type="button">下个月</button>
+          </div>
+          <div class="calendar-weekdays">
+            <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+          </div>
+          <div class="calendar-grid" id="calendarGrid"></div>
+          <div class="calendar-legend">
+            <span><i class="dot strength"></i>力量</span>
+            <span><i class="dot cardio"></i>有氧</span>
+            <span><i class="dot rest"></i>休息</span>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <h2 id="calendarDayTitle">选一天</h2>
+          </div>
+          <div id="calendarDayDetail" class="muted">点日历里的日期看当天记录。</div>
+        </article>
+      </section>
+
       <section class="view" id="view-plan">
         <article class="card">
           <p class="eyebrow">当前模板</p>
@@ -365,6 +418,7 @@
     <nav class="tabbar" aria-label="主导航">
       <button class="tab active" data-view="today" type="button"><span>今日</span></button>
       <button class="tab" data-view="log" type="button"><span>记录</span></button>
+      <button class="tab" data-view="calendar" type="button"><span>日历</span></button>
       <button class="tab" data-view="plan" type="button"><span>计划</span></button>
       <button class="tab" data-view="settings" type="button"><span>设置</span></button>
     </nav>
