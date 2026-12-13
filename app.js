@@ -9,6 +9,7 @@ const defaultState = {
   },
   readiness: null,
   logs: [],
+  restDays: [],
   trainingMax: {
     squat: 160,
     bench: 110,
@@ -30,7 +31,8 @@ function loadState() {
       ...parsed,
       profile: { ...defaultState.profile, ...(parsed.profile || {}) },
       trainingMax: { ...defaultState.trainingMax, ...(parsed.trainingMax || {}) },
-      logs: Array.isArray(parsed.logs) ? parsed.logs : []
+      logs: Array.isArray(parsed.logs) ? parsed.logs : [],
+      restDays: Array.isArray(parsed.restDays) ? parsed.restDays : []
     };
   } catch {
     return structuredClone(defaultState);
@@ -64,6 +66,22 @@ function formatDate(iso) {
     day: "numeric",
     weekday: "long"
   }).format(d);
+}
+
+let calendarMonth = new Date();
+calendarMonth.setDate(1);
+let calendarSelectedDate = todayISO();
+
+function pad2(value) {
+  return String(value).padStart(2, "0");
+}
+
+function restForDate(iso) {
+  return (state.restDays || []).find((day) => day.date === iso) || null;
+}
+
+function todaysRest() {
+  return restForDate(todayISO());
 }
 
 function computeReadiness({ sleep, fatigue, soreness, pain }) {
@@ -334,7 +352,7 @@ function buildSession(color, manualFocus = "auto") {
 
 function renderSession() {
   const card = byId("sessionCard");
-  if (!state.session || state.session.date !== todayISO()) {
+  if (todaysRest() || !state.session || state.session.date !== todayISO()) {
     card.hidden = true;
     return;
   }
@@ -451,17 +469,182 @@ function renderProfile() {
   byId("minSessions").value = p.minSessionsPerWeek ?? 3;
 }
 
+function renderRestStatus() {
+  const button = byId("restBtn");
+  if (!button) return;
+  const rest = todaysRest();
+  const status = byId("restStatus");
+  if (rest) {
+    button.textContent = "取消今天休息";
+    byId("restReason").value = rest.reason;
+    status.textContent = `今天已标记休息：${rest.reason}`;
+  } else {
+    button.textContent = "标记今天休息";
+    status.textContent = "休息不是漏练；计划休息就记下来。";
+  }
+}
+
+function renderCalendarDay() {
+  const iso = calendarSelectedDate;
+  byId("calendarDayTitle").textContent = formatDate(iso);
+  const logs = state.logs.filter((log) => log.date === iso);
+  const rest = restForDate(iso);
+  const parts = [];
+
+  if (rest) {
+    parts.push(`<p class="muted">休息：${escapeHtml(rest.reason)}</p>`);
+  }
+
+  if (logs.length) {
+    parts.push(`
+      <div class="log-list">
+        ${logs
+          .map((log) => {
+            if (log.type === "cardio") {
+              const bits = [`${log.duration} 分钟`];
+              if (log.distance) bits.push(`${log.distance} km`);
+              if (log.avgHr) bits.push(`${log.avgHr} bpm`);
+              if (log.kcal) bits.push(`${log.kcal} kcal`);
+              return `
+                <div class="log-item">
+                  <div>
+                    <strong>${escapeHtml(log.exercise)}</strong>
+                    <div class="muted">${bits.join(" · ")}</div>
+                  </div>
+                  <div class="log-meta">${log.note ? escapeHtml(log.note) : "有氧"}</div>
+                </div>
+              `;
+            }
+            return `
+              <div class="log-item">
+                <div>
+                  <strong>${escapeHtml(log.exercise)}</strong>
+                  <div class="muted">${log.weight}kg × ${log.reps} × ${log.sets} 组 · RPE ${log.rpe}</div>
+                </div>
+                <div class="log-meta">${log.note ? escapeHtml(log.note) : "力量"}</div>
+              </div>
+            `;
+          })
+          .join("")}
+      </div>
+    `);
+  } else if (!rest) {
+    parts.push('<p class="muted">没有记录。计划休息就标记为休息，不要直接空着。</p>');
+  }
+
+  byId("calendarDayDetail").innerHTML = parts.join("");
+}
+
+function renderCalendar() {
+  const label = byId("calendarMonthLabel");
+  if (!label) return;
+
+  const year = calendarMonth.getFullYear();
+  const month = calendarMonth.getMonth();
+  label.textContent = `${year}年${month + 1}月`;
+
+  const first = new Date(year, month, 1);
+  const offset = (first.getDay() + 6) % 7;
+  const days = new Date(year, month + 1, 0).getDate();
+  const cells = [];
+
+  for (let i = 0; i < offset; i += 1) {
+    cells.push('<span class="cal-day empty"></span>');
+  }
+
+  for (let day = 1; day <= days; day += 1) {
+    const iso = `${year}-${pad2(month + 1)}-${pad2(day)}`;
+    const logs = state.logs.filter((log) => log.date === iso);
+    const hasStrength = logs.some((log) => log.type !== "cardio");
+    const hasCardio = logs.some((log) => log.type === "cardio");
+    const rest = restForDate(iso);
+    const classes = ["cal-day"];
+    if (iso === todayISO()) classes.push("today");
+    if (iso === calendarSelectedDate) classes.push("selected");
+    if (rest) classes.push("is-rest");
+
+    const dots = [
+      hasStrength ? '<i class="dot strength"></i>' : "",
+      hasCardio ? '<i class="dot cardio"></i>' : "",
+      rest ? '<i class="dot rest"></i>' : ""
+    ].join("");
+
+    cells.push(`
+      <button class="${classes.join(" ")}" data-date="${iso}" type="button">
+        <span>${day}</span>
+        <span class="cal-dots">${dots}</span>
+      </button>
+    `);
+  }
+
+  const grid = byId("calendarGrid");
+  grid.innerHTML = cells.join("");
+  grid.querySelectorAll("[data-date]").forEach((button) => {
+    button.addEventListener("click", () => {
+      calendarSelectedDate = button.dataset.date;
+      renderCalendar();
+    });
+  });
+
+  renderCalendarDay();
+}
+
 function renderAll() {
   renderDate();
   renderReadiness();
   renderSession();
   renderLogs();
+  renderRestStatus();
+  renderCalendar();
   renderProfile();
 }
 
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (char) => {
     return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char];
+  });
+}
+
+function setupRest() {
+  byId("restBtn").addEventListener("click", () => {
+    const existing = todaysRest();
+    if (existing) {
+      state.restDays = (state.restDays || []).filter((day) => day.date !== todayISO());
+    } else {
+      state.restDays = [
+        ...(state.restDays || []),
+        { date: todayISO(), reason: byId("restReason").value }
+      ];
+    }
+    saveState();
+    renderRestStatus();
+    renderSession();
+    renderCalendar();
+  });
+}
+
+function setupCalendar() {
+  const selectFirstOfMonth = () => {
+    calendarSelectedDate = `${calendarMonth.getFullYear()}-${pad2(calendarMonth.getMonth() + 1)}-01`;
+  };
+
+  byId("prevMonth").addEventListener("click", () => {
+    calendarMonth.setMonth(calendarMonth.getMonth() - 1);
+    selectFirstOfMonth();
+    renderCalendar();
+  });
+
+  byId("nextMonth").addEventListener("click", () => {
+    calendarMonth.setMonth(calendarMonth.getMonth() + 1);
+    selectFirstOfMonth();
+    renderCalendar();
+  });
+
+  byId("thisMonth").addEventListener("click", () => {
+    const now = new Date();
+    calendarMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    calendarSelectedDate = todayISO();
+    renderCalendar();
   });
 }
 
@@ -593,8 +776,12 @@ function setupLogForm() {
       });
     }
 
+    state.restDays = (state.restDays || []).filter((day) => day.date !== todayISO());
     saveState();
     renderLogs();
+    renderRestStatus();
+    renderSession();
+    renderCalendar();
     byId("logForm").reset();
     byId("rpe").value = 8;
     byId("cardioRpe").value = 6;
@@ -645,7 +832,8 @@ function setupData() {
         ...structuredClone(defaultState),
         ...parsed,
         profile: { ...defaultState.profile, ...(parsed.profile || {}) },
-        logs: parsed.logs
+        logs: parsed.logs,
+        restDays: Array.isArray(parsed.restDays) ? parsed.restDays : []
       };
       saveState();
       renderAll();
@@ -675,6 +863,8 @@ function registerServiceWorker() {
 setupTabs();
 setupReadiness();
 setupLogForm();
+setupRest();
+setupCalendar();
 setupProfile();
 setupData();
 renderAll();
