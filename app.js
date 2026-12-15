@@ -181,10 +181,10 @@ const SESSION_TEMPLATES = {
     minutes: 60,
     exercises: [
       { name: "深蹲", type: "main", tmKey: "squat", reps: "5", note: "主项 · 动作质量优先" },
-      { name: "罗马尼亚硬拉", type: "accessory", reps: "8", load: "70kg", note: "髋主导，腰不代偿" },
-      { name: "保加利亚分腿蹲", type: "accessory", reps: "10/侧", load: "自重/10kg", note: "左腿先做" },
-      { name: "腿弯举", type: "accessory", reps: "12", load: "中等", note: "离心 3 秒" },
-      { name: "卷腹", type: "accessory", reps: "12", load: "自重", note: "呼气收紧" }
+      { name: "罗马尼亚硬拉", type: "accessory", reps: "8", repRange: [8, 10], startLoad: 70, increment: 5, note: "髋主导，腰不代偿" },
+      { name: "保加利亚分腿蹲", type: "accessory", reps: "10/侧", repRange: [8, 12], startLoad: 10, increment: 2.5, perSide: true, bodyweight: "optional", note: "左腿先做；也可自重" },
+      { name: "腿弯举", type: "accessory", reps: "12", repRange: [10, 15], startLoad: null, increment: 2.5, note: "离心 3 秒；首次按 RIR 2 选重量" },
+      { name: "卷腹", type: "accessory", reps: "12", repRange: [10, 15], startLoad: 0, bodyweight: true, increment: 0, note: "呼气收紧" }
     ]
   },
   upperPush: {
@@ -192,10 +192,10 @@ const SESSION_TEMPLATES = {
     minutes: 55,
     exercises: [
       { name: "卧推", type: "main", tmKey: "bench", reps: "5", note: "主项 · 肩胛稳定" },
-      { name: "上斜哑铃卧推", type: "accessory", reps: "8", load: "25kg/侧", note: "不追求力竭" },
-      { name: "绳索下压", type: "accessory", reps: "12", load: "60kg", note: "肘固定" },
-      { name: "侧平举", type: "accessory", reps: "12", load: "7.5kg", note: "轻重量，不耸肩" },
-      { name: "面拉", type: "accessory", reps: "15", load: "20kg", note: "肩后束" }
+      { name: "上斜哑铃卧推", type: "accessory", reps: "8", repRange: [8, 12], startLoad: 25, increment: 2.5, perSide: true, note: "不追求力竭" },
+      { name: "绳索下压", type: "accessory", reps: "12", repRange: [10, 15], startLoad: 60, increment: 2.5, note: "肘固定" },
+      { name: "侧平举", type: "accessory", reps: "12", repRange: [12, 15], startLoad: 7.5, increment: 2.5, perSide: true, note: "轻重量，不耸肩" },
+      { name: "面拉", type: "accessory", reps: "15", repRange: [12, 15], startLoad: 20, increment: 2.5, note: "肩后束" }
     ]
   },
   upperPull: {
@@ -203,10 +203,10 @@ const SESSION_TEMPLATES = {
     minutes: 55,
     exercises: [
       { name: "海豹划船", type: "main", tmKey: "row", reps: "6", note: "主项 · 胸垫支撑" },
-      { name: "引体向上", type: "accessory", reps: "8", load: "自重", note: "做不了就高位下拉" },
-      { name: "单臂哑铃划船", type: "accessory", reps: "8/侧", load: "27.5kg", note: "左臂先做" },
-      { name: "坐姿划船", type: "accessory", reps: "10", load: "60kg", note: "肩胛后缩" },
-      { name: "绳索弯举", type: "accessory", reps: "12", load: "中等", note: "不借力" }
+      { name: "引体向上", type: "accessory", reps: "8", repRange: [6, 10], startLoad: 0, bodyweight: true, increment: 0, note: "做不了就高位下拉" },
+      { name: "单臂哑铃划船", type: "accessory", reps: "8/侧", repRange: [8, 12], startLoad: 27.5, increment: 2.5, perSide: true, note: "左臂先做" },
+      { name: "坐姿划船", type: "accessory", reps: "10", repRange: [10, 12], startLoad: 60, increment: 5, note: "肩胛后缩" },
+      { name: "绳索弯举", type: "accessory", reps: "12", repRange: [10, 15], startLoad: null, increment: 2.5, note: "不借力；首次按 RIR 2 选重量" }
     ]
   }
 };
@@ -259,6 +259,104 @@ function mainLoad(key, pct) {
   return `${roundTo2p5(trainingMax * pct)}kg`;
 }
 
+function latestStrengthLog(exerciseName) {
+  const today = todayISO();
+  const name = String(exerciseName || "").trim().toLowerCase();
+  return (
+    state.logs
+      .filter(
+        (log) =>
+          log.type !== "cardio" &&
+          log.exercise &&
+          String(log.exercise).trim().toLowerCase() === name &&
+          log.date &&
+          log.date < today
+      )
+      .slice()
+      .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")))[0] || null
+  );
+}
+
+function resolveAccessory(exercise, color) {
+  const range = Array.isArray(exercise.repRange) ? exercise.repRange : null;
+  const [minReps, maxReps] = range || [null, null];
+  const increment = Number(exercise.increment) || 0;
+  const perSide = Boolean(exercise.perSide);
+  let weight = exercise.startLoad === undefined || exercise.startLoad === null ? null : Number(exercise.startLoad);
+  if (exercise.bodyweight === true) weight = 0;
+  let targetReps = null;
+  let reason = "";
+  const last = latestStrengthLog(exercise.name);
+  const lastRpe = last ? Number(last.rpe) || 8 : null;
+  const lastRir = last ? Math.max(0, 10 - lastRpe) : null;
+  const lastReps = last ? Number(last.reps) || 0 : null;
+  const lastWeight = last ? Number(last.weight) || 0 : null;
+  const bodyweightMode =
+    exercise.bodyweight === true ||
+    (exercise.bodyweight === "optional" && last && lastWeight === 0);
+
+  if (bodyweightMode) weight = 0;
+
+  if (last && range) {
+    if (bodyweightMode) {
+      weight = 0;
+      if (lastReps >= maxReps && lastRir >= 2) {
+        targetReps = maxReps;
+        reason = `上次自重×${lastReps}（RPE ${lastRpe}）已达标，可加负重或保持 ${maxReps} 次`;
+      } else {
+        targetReps = Math.min(maxReps, Math.max(minReps, lastReps + 1));
+        reason = `上次自重×${lastReps}（RPE ${lastRpe}），今天加到 ${targetReps} 次`;
+      }
+    } else if (lastWeight === 0) {
+      weight = exercise.startLoad === undefined ? null : exercise.startLoad;
+      targetReps = minReps;
+      reason = "上次重量记为 0，按起始重量/RIR 重新选，不写死";
+    } else {
+      weight = lastWeight;
+      if (lastRpe >= 9.5) {
+        weight = roundTo2p5(weight * 0.95);
+        targetReps = minReps;
+        reason = `上次 ${lastWeight}kg×${lastReps}（RPE ${lastRpe}）偏重，降 5% 从 ${minReps} 次开始`;
+      } else if (lastReps >= maxReps && lastRir >= 2) {
+        weight = roundTo2p5(weight + increment);
+        targetReps = minReps;
+        reason = `上次 ${lastWeight}kg×${lastReps}（RPE ${lastRpe}）达标，加 ${increment}kg，回到 ${minReps} 次`;
+      } else if (lastReps < minReps) {
+        targetReps = minReps;
+        reason = `上次 ${lastWeight}kg×${lastReps} 未到 ${minReps} 次，维持重量`;
+      } else {
+        targetReps = Math.min(maxReps, lastReps + 1);
+        reason = `上次 ${lastWeight}kg×${lastReps}（RPE ${lastRpe}），维持重量，加到 ${targetReps} 次`;
+      }
+    }
+  } else if (last) {
+    reason = `上次 ${lastWeight}kg×${lastReps}（RPE ${lastRpe}），保持动作质量`;
+  } else {
+    reason = weight === null ? "无历史记录，按 RIR 2 自选重量" : "无历史记录，按起始重量，RIR 2 微调";
+  }
+
+  if (color === "yellow") {
+    if (weight !== null && weight > 0) {
+      weight = roundTo2p5(weight * 0.95);
+      reason += "；黄灯降 5%、少 1 组";
+    } else {
+      reason += "；黄灯少 1 组";
+    }
+  }
+
+  let reps = exercise.reps;
+  if (range && targetReps !== null) {
+    reps = perSide ? `${targetReps}/侧` : String(targetReps);
+  }
+
+  let load;
+  if (weight === null) load = "自选";
+  else if (weight === 0) load = perSide ? "自重/侧" : "自重";
+  else load = `${weight}kg${perSide ? "/侧" : ""}`;
+
+  return { load, reps, reason };
+}
+
 function buildSession(color, manualFocus = "auto") {
   const counts = weeklyVolume();
   const wantsRecovery = manualFocus === "recovery";
@@ -299,16 +397,26 @@ function buildSession(color, manualFocus = "auto") {
 
   const exercises = template.exercises.map((exercise) => {
     const sets = exercise.type === "main" ? 3 : accessorySets;
-    let load = exercise.load || "";
     if (exercise.type === "main" && exercise.tmKey) {
-      load = mainLoad(exercise.tmKey, pct);
+      return {
+        ...exercise,
+        sets,
+        load: mainLoad(exercise.tmKey, pct),
+        rir: color === "green" ? "2" : "3"
+      };
     }
-    return {
-      ...exercise,
-      sets,
-      load,
-      rir: exercise.type === "main" ? (color === "green" ? "2" : "3") : (color === "green" ? "1-2" : "2")
-    };
+    if (exercise.type === "accessory") {
+      const resolved = resolveAccessory(exercise, color);
+      return {
+        ...exercise,
+        sets,
+        load: resolved.load,
+        reps: resolved.reps,
+        reason: resolved.reason,
+        rir: color === "green" ? "2" : "3"
+      };
+    }
+    return { ...exercise, sets, load: exercise.load || "", rir: "-" };
   });
 
   const label = { lower: "下肢", push: "推", pull: "拉" }[focus];
@@ -327,7 +435,7 @@ function buildSession(color, manualFocus = "auto") {
       color === "green"
         ? "绿灯：主项 80% e1RM，RIR 2。"
         : "黄灯：主项降 7.5%，辅项减 1 组，RIR 3。"
-    }`
+    }辅项按最近一次同动作记录 + RPE 自动调：到次数上限且 RIR≥2 就加重；RPE≥9.5 降 5%；否则先加次数。`
   };
 }
 
@@ -353,6 +461,7 @@ function renderSession() {
           <div>
             <strong>${escapeHtml(exercise.name)}</strong>
             <div class="muted">${escapeHtml(exercise.note || "")}</div>
+            ${exercise.reason ? `<div class="muted load-reason">${escapeHtml(exercise.reason)}</div>` : ""}
           </div>
           <div class="exercise-dose">
             <strong>${escapeHtml(dose)}</strong>
@@ -843,6 +952,9 @@ function normalizeSession() {
   const validTypes = ["lower", "upperPush", "upperPull", "recovery"];
   const manualFocus = state.session?.manualFocus || "auto";
   if (state.session && !validTypes.includes(state.session.type)) {
+    state.session = null;
+  }
+  if (state.session?.exercises?.some((exercise) => exercise.type === "accessory" && !exercise.reason)) {
     state.session = null;
   }
   if (!state.session && state.readiness && state.readiness.date === todayISO()) {
