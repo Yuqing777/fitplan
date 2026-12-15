@@ -15,8 +15,7 @@ const defaultState = {
     bench: 110,
     row: 90
   },
-  session: null,
-  lastSessionType: null
+  session: null
 };
 
 let state = loadState();
@@ -177,8 +176,8 @@ const EXERCISE_PATTERN = {
 };
 
 const SESSION_TEMPLATES = {
-  lowerA: {
-    title: "下肢 A · 深蹲主导",
+  lower: {
+    title: "下肢 · 深蹲主导",
     minutes: 60,
     exercises: [
       { name: "深蹲", type: "main", tmKey: "squat", reps: "5", note: "主项 · 动作质量优先" },
@@ -186,17 +185,6 @@ const SESSION_TEMPLATES = {
       { name: "保加利亚分腿蹲", type: "accessory", reps: "10/侧", load: "自重/10kg", note: "左腿先做" },
       { name: "腿弯举", type: "accessory", reps: "12", load: "中等", note: "离心 3 秒" },
       { name: "卷腹", type: "accessory", reps: "12", load: "自重", note: "呼气收紧" }
-    ]
-  },
-  lowerB: {
-    title: "下肢 B · 腿举主导",
-    minutes: 55,
-    exercises: [
-      { name: "腿举", type: "main", reps: "12", load: "80kg", note: "主项 · 不锁死膝盖" },
-      { name: "罗马尼亚硬拉", type: "accessory", reps: "8", load: "65kg", note: "比 A 日轻一点" },
-      { name: "保加利亚分腿蹲", type: "accessory", reps: "10/侧", load: "自重", note: "左腿先做" },
-      { name: "腿弯举", type: "accessory", reps: "12", load: "中等", note: "控制离心" },
-      { name: "平板支撑", type: "accessory", reps: "30-40 秒", load: "自重", note: "不要塌腰" }
     ]
   },
   upperPush: {
@@ -303,14 +291,7 @@ function buildSession(color, manualFocus = "auto") {
     if (counts.pull < counts[focus]) focus = "pull";
   }
 
-  let key;
-  if (focus === "lower") {
-    key = state.lastSessionType === "lowerA" ? "lowerB" : "lowerA";
-  } else if (focus === "push") {
-    key = "upperPush";
-  } else {
-    key = "upperPull";
-  }
+  const key = { lower: "lower", push: "upperPush", pull: "upperPull" }[focus];
 
   const template = SESSION_TEMPLATES[key];
   const pct = color === "green" ? 0.8 : 0.725;
@@ -692,7 +673,6 @@ function setupReadiness() {
       reasons: result.reasons
     };
     state.session = buildSession(result.color, byId("focusChoice").value);
-    state.lastSessionType = state.session.type;
     saveState();
     renderReadiness();
     renderSession();
@@ -701,7 +681,6 @@ function setupReadiness() {
   byId("focusChoice").addEventListener("change", () => {
     if (!state.readiness) return;
     state.session = buildSession(state.readiness.color, byId("focusChoice").value);
-    state.lastSessionType = state.session.type;
     saveState();
     renderSession();
   });
