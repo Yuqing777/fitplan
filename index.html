@@ -9,7 +9,7 @@
   <title>FitPlan · 今天怎么练</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./styles.css?v=10" />
+  <link rel="stylesheet" href="./styles.css?v=11" />
 </head>
 <body>
   <div class="app-shell">
@@ -189,8 +189,9 @@
                   <input id="sets" type="number" min="1" inputmode="numeric" placeholder="例如 3" />
                 </label>
                 <label class="field">
-                  <span>RPE</span>
+                  <span>RPE（10=极限）</span>
                   <input id="rpe" type="number" min="1" max="10" step="0.5" inputmode="decimal" placeholder="1-10" />
+                  <small class="hint">10=极限；9=还能1次；8=还能2次；7=还能3次；6=还能4次。减脂期主项通常 7-8.5，辅项 8-9。</small>
                 </label>
               </div>
               <div class="grid-2">
@@ -246,6 +247,7 @@
                 <label class="field">
                   <span>RPE</span>
                   <input id="cardioRpe" type="number" min="1" max="10" step="0.5" value="6" inputmode="decimal" />
+                  <small class="hint">有氧一般 5-7；6 约能说短句。</small>
                 </label>
                 <label class="field">
                   <span>备注</span>
@@ -413,6 +415,6 @@
     </nav>
   </div>
 
-  <script src="./app.js?v=10" defer></script>
+  <script src="./app.js?v=11" defer></script>
 </body>
 </html>

@@ -480,9 +480,14 @@ function renderSession() {
   byId("sessionList").innerHTML = state.session.exercises
     .map((exercise) => {
       const dose = `${exercise.sets} × ${exercise.reps}`;
-      const detail = [exercise.load, exercise.rir !== "-" ? `RIR ${exercise.rir}` : ""]
-        .filter(Boolean)
-        .join(" · ");
+      const rirValue = Number(exercise.rir);
+      const rirDetail =
+        exercise.rir !== "-" && Number.isFinite(rirValue)
+          ? `RIR ${exercise.rir}（约RPE ${10 - rirValue}）`
+          : exercise.rir !== "-"
+            ? `RIR ${exercise.rir}`
+            : "";
+      const detail = [exercise.load, rirDetail].filter(Boolean).join(" · ");
       return `
         <div class="exercise-row">
           <div>
@@ -1079,7 +1084,10 @@ function setupData() {
 function registerServiceWorker() {
   if (!("serviceWorker" in navigator)) return;
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js").catch(() => {});
+    navigator.serviceWorker
+      .register("./sw.js", { updateViaCache: "none" })
+      .then((registration) => registration.update())
+      .catch(() => {});
   });
 }
 
