@@ -1,9 +1,9 @@
-const CACHE_NAME = "fitplan-v11";
+const CACHE_NAME = "fitplan-v12";
 const ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=11",
-  "./app.js?v=11",
+  "./styles.css?v=12",
+  "./app.js?v=12",
   "./manifest.webmanifest",
   "./icon.svg"
 ];
@@ -38,3 +38,4 @@ self.addEventListener("fetch", (event) => {
       )
   );
 });
+
