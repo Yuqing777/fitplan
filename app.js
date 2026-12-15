@@ -839,6 +839,19 @@ function registerServiceWorker() {
   });
 }
 
+function normalizeSession() {
+  const validTypes = ["lower", "upperPush", "upperPull", "recovery"];
+  const manualFocus = state.session?.manualFocus || "auto";
+  if (state.session && !validTypes.includes(state.session.type)) {
+    state.session = null;
+  }
+  if (!state.session && state.readiness && state.readiness.date === todayISO()) {
+    state.session = buildSession(state.readiness.color, manualFocus);
+    saveState();
+  }
+}
+
+normalizeSession();
 setupTabs();
 setupReadiness();
 setupLogForm();
