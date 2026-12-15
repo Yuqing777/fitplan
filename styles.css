@@ -96,6 +96,7 @@ h2 { margin: 0; font-size: 18px; letter-spacing: -0.02em; }
 .field { display: block; margin-bottom: 14px; }
 .field > span { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
 .field small.hint { display: block; white-space: normal; margin-top: 6px; line-height: 1.4; }
+.load-reason { margin-top: 4px; font-size: 12px; line-height: 1.4; }
 
 input[type="number"], input[type="text"], select {
   width: 100%;
