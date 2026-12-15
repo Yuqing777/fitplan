@@ -15,10 +15,18 @@ const defaultState = {
     bench: 110,
     row: 90
   },
+  tmAuto: {},
+  tmNotice: null,
   session: null
 };
 
 let state = loadState();
+
+const MAIN_LIFT_CONFIG = {
+  squat: { exercise: "深蹲", targetSets: 3, targetReps: 5, increment: 5 },
+  bench: { exercise: "卧推", targetSets: 3, targetReps: 5, increment: 2.5 },
+  row: { exercise: "海豹划船", targetSets: 3, targetReps: 6, increment: 5 }
+};
 
 function loadState() {
   try {
@@ -302,6 +310,106 @@ function latestStrengthLog(exerciseName) {
       .slice()
       .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")))[0] || null
   );
+}
+
+function mainKeyForExercise(name) {
+  const normalized = String(name || "").trim().toLowerCase();
+  return (
+    Object.keys(MAIN_LIFT_CONFIG).find(
+      (key) => MAIN_LIFT_CONFIG[key].exercise.toLowerCase() === normalized
+    ) || null
+  );
+}
+
+function mainSessionHistory(config) {
+  const name = String(config.exercise || "").trim().toLowerCase();
+  const byDate = new Map();
+  for (const log of state.logs || []) {
+    if (!log || log.type === "cardio" || !log.exercise || !log.date) continue;
+    if (String(log.exercise).trim().toLowerCase() !== name) continue;
+    const sets = Number(log.sets) || 0;
+    const reps = Number(log.reps) || 0;
+    const rpeNumber = Number(log.rpe);
+    const rpe = Number.isFinite(rpeNumber) && rpeNumber > 0 ? rpeNumber : 99;
+    const entry = byDate.get(log.date) || {
+      date: log.date,
+      sets: 0,
+      reps: Infinity,
+      rpe: 0
+    };
+    entry.sets += sets;
+    entry.reps = Math.min(entry.reps, reps);
+    entry.rpe = Math.max(entry.rpe, rpe);
+    byDate.set(log.date, entry);
+  }
+  return [...byDate.values()].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+}
+
+function mainSessionQualifies(session, config) {
+  return (
+    session.sets >= config.targetSets &&
+    session.reps >= config.targetReps &&
+    session.rpe <= 8
+  );
+}
+
+function maybeAdjustMainTM(key) {
+  const config = MAIN_LIFT_CONFIG[key];
+  if (!config) return false;
+  const history = mainSessionHistory(config);
+  if (history.length < 2) return false;
+  const [latest, previous] = history;
+  const applied = state.tmAuto?.[key] || {};
+  if (applied.lastDate && latest.date <= applied.lastDate) return false;
+  if (applied.lastDate && previous.date <= applied.lastDate) return false;
+  if (!mainSessionQualifies(latest, config) || !mainSessionQualifies(previous, config)) {
+    return false;
+  }
+  const from = Number(state.trainingMax?.[key]) || 0;
+  if (!from) return false;
+  const to = roundTo2p5(from + config.increment);
+  state.trainingMax = { ...(state.trainingMax || {}), [key]: to };
+  state.tmAuto = {
+    ...(state.tmAuto || {}),
+    [key]: { lastDate: latest.date, from, to, appliedAt: todayISO() }
+  };
+  state.tmNotice = { key, name: config.exercise, from, to, date: latest.date };
+  state.session = null;
+  saveState();
+  return true;
+}
+
+function maybeAdjustAllMainTM() {
+  let changed = false;
+  Object.keys(MAIN_LIFT_CONFIG).forEach((key) => {
+    if (maybeAdjustMainTM(key)) changed = true;
+  });
+  return changed;
+}
+
+function renderTrainingMax() {
+  const map = { squat: "tmSquat", bench: "tmBench", row: "tmRow" };
+  Object.keys(map).forEach((key) => {
+    const input = byId(map[key]);
+    if (input) input.value = state.trainingMax?.[key] ?? "";
+  });
+}
+
+function renderTmNotice() {
+  const notice = state.tmNotice;
+  const text =
+    notice && notice.to
+      ? `主项 TM 自动调整：${notice.name} ${notice.from} → ${notice.to}kg（连续两次主项 RPE≤8）`
+      : "";
+  const sessionNotice = byId("tmNotice");
+  if (sessionNotice) {
+    sessionNotice.textContent = text;
+    sessionNotice.hidden = !text;
+  }
+  const settingsStatus = byId("tmAutoStatus");
+  if (settingsStatus) {
+    settingsStatus.textContent = text ? `最近：${text}` : "尚未触发自动调整。";
+  }
 }
 
 function resolveAccessory(exercise, color) {
@@ -726,6 +834,8 @@ function renderAll() {
   renderRestStatus();
   renderCalendar();
   renderProfile();
+  renderTrainingMax();
+  renderTmNotice();
 }
 
 function escapeHtml(value) {
@@ -999,14 +1109,20 @@ function setupLogForm() {
         pain: Number(byId("logPain").value) || 0,
         note: byId("logNote").value.trim()
       });
+
+      const mainKey = mainKeyForExercise(exercise);
+      if (mainKey) maybeAdjustMainTM(mainKey);
     }
 
     state.restDays = (state.restDays || []).filter((day) => day.date !== todayISO());
     saveState();
+    normalizeSession();
     renderLogs();
     renderRestStatus();
     renderSession();
     renderCalendar();
+    renderTrainingMax();
+    renderTmNotice();
     byId("logForm").reset();
     repsUnitTouched = false;
     repsUnit.value = "reps";
@@ -1034,6 +1150,46 @@ function setupProfile() {
       const original = button.textContent;
       button.textContent = "已保存";
       setTimeout(() => { button.textContent = original; }, 1200);
+    }
+  });
+}
+
+function setupTrainingMax() {
+  const form = byId("tmForm");
+  if (!form) return;
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const next = {
+      squat: Number(byId("tmSquat").value),
+      bench: Number(byId("tmBench").value),
+      row: Number(byId("tmRow").value)
+    };
+    if (Object.values(next).some((value) => !Number.isFinite(value) || value <= 0)) return;
+    const previous = state.trainingMax || {};
+    const changedKeys = Object.keys(next).filter(
+      (key) => Number(previous[key]) !== next[key]
+    );
+    state.trainingMax = next;
+    if (changedKeys.length) {
+      const today = todayISO();
+      const nextAuto = { ...(state.tmAuto || {}) };
+      changedKeys.forEach((key) => {
+        nextAuto[key] = { ...(nextAuto[key] || {}), lastDate: today, resetAt: today };
+      });
+      state.tmAuto = nextAuto;
+      state.tmNotice = null;
+      state.session = null;
+    }
+    saveState();
+    normalizeSession();
+    renderAll();
+    const button = event.submitter;
+    if (button) {
+      const original = button.textContent;
+      button.textContent = "已保存";
+      setTimeout(() => {
+        button.textContent = original;
+      }, 1200);
     }
   });
 }
@@ -1106,6 +1262,7 @@ function normalizeSession() {
   }
 }
 
+maybeAdjustAllMainTM();
 normalizeSession();
 setupTabs();
 setupReadiness();
@@ -1113,6 +1270,7 @@ setupLogForm();
 setupRest();
 setupCalendar();
 setupProfile();
+setupTrainingMax();
 setupData();
 renderAll();
 registerServiceWorker();
