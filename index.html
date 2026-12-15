@@ -9,7 +9,7 @@
   <title>FitPlan · 今天怎么练</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./styles.css?v=11" />
+  <link rel="stylesheet" href="./styles.css?v=12" />
 </head>
 <body>
   <div class="app-shell">
@@ -112,6 +112,7 @@
           </div>
           <div class="session-list" id="sessionList"></div>
           <p class="muted" id="sessionWhy"></p>
+          <p class="muted" id="tmNotice" hidden></p>
         </article>
 
         <article class="card">
@@ -383,6 +384,32 @@
 
         <article class="card">
           <div class="card-head">
+            <h2>主项 TM</h2>
+            <span class="hint">自动调整基准</span>
+          </div>
+          <form id="tmForm">
+            <div class="grid-2">
+              <label class="field">
+                <span>深蹲 kg</span>
+                <input id="tmSquat" type="number" min="0" step="2.5" inputmode="decimal" />
+              </label>
+              <label class="field">
+                <span>卧推 kg</span>
+                <input id="tmBench" type="number" min="0" step="2.5" inputmode="decimal" />
+              </label>
+            </div>
+            <label class="field">
+              <span>海豹划船 kg</span>
+              <input id="tmRow" type="number" min="0" step="2.5" inputmode="decimal" />
+            </label>
+            <button class="primary" type="submit">保存 TM</button>
+          </form>
+          <p class="muted" id="tmAutoStatus">尚未触发自动调整。</p>
+          <p class="muted">自动规则：连续两次主项 ≥3 组、达到目标次数、RPE≤8，才加一次；单次不跳。手动改 TM 会清空自动进度，需重新积累两次。</p>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
             <h2>数据</h2>
             <span class="hint">只存本机</span>
           </div>
@@ -415,6 +442,6 @@
     </nav>
   </div>
 
-  <script src="./app.js?v=11" defer></script>
+  <script src="./app.js?v=12" defer></script>
 </body>
 </html>
