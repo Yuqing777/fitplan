@@ -172,8 +172,35 @@ const EXERCISE_PATTERN = {
   "侧平举": "shoulders",
   "面拉": "shoulders",
   "卷腹": "core",
-  "平板支撑": "core"
+  "平板支撑": "core",
+  "GHD平行保持": "core",
+  "GHD 平行保持": "core"
 };
+
+const EXERCISE_SUGGESTIONS = [
+  "深蹲",
+  "卧推",
+  "海豹划船",
+  "罗马尼亚硬拉",
+  "保加利亚分腿蹲",
+  "腿举",
+  "哈克深蹲",
+  "哑铃卧推",
+  "器械推胸",
+  "引体向上",
+  "高位下拉",
+  "坐姿划船",
+  "面拉",
+  "平板支撑",
+  "GHD平行保持"
+];
+
+const TIME_BASED_HINTS = ["支撑", "保持", "GHD", "静蹲", "悬垂", "等长"];
+
+function isTimeBasedExerciseName(name) {
+  const normalized = String(name || "").toLowerCase();
+  return TIME_BASED_HINTS.some((hint) => normalized.includes(hint.toLowerCase()));
+}
 
 const SESSION_TEMPLATES = {
   lower: {
@@ -508,6 +535,13 @@ function renderReadiness() {
   byId("painOut").textContent = pain;
 }
 
+function formatStrengthDose(log) {
+  const weight = Number(log.weight) ? `${log.weight}kg` : "自重";
+  const isSeconds = log.repsUnit === "sec" || (!log.repsUnit && isTimeBasedExerciseName(log.exercise));
+  const unit = isSeconds ? "秒" : "次";
+  return `${weight} × ${log.reps}${unit} × ${log.sets} 组`;
+}
+
 function renderLogs() {
   const list = byId("logList");
   const count = byId("logCount");
@@ -542,7 +576,7 @@ function renderLogs() {
         <div class="log-item">
           <div>
             <strong>${escapeHtml(log.exercise)}</strong>
-            <div class="muted">${log.weight}kg × ${log.reps} × ${log.sets} 组 · RPE ${log.rpe} · ${side}${log.note ? ` · ${escapeHtml(log.note)}` : ""}</div>
+            <div class="muted">${formatStrengthDose(log)} · RPE ${log.rpe} · ${side}${log.note ? ` · ${escapeHtml(log.note)}` : ""}</div>
           </div>
           <div class="log-meta">${log.date}${log.pain > 0 ? ` · 痛 ${log.pain}` : ""}</div>
         </div>
@@ -609,7 +643,7 @@ function renderCalendarDay() {
               <div class="log-item">
                 <div>
                   <strong>${escapeHtml(log.exercise)}</strong>
-                  <div class="muted">${log.weight}kg × ${log.reps} × ${log.sets} 组 · RPE ${log.rpe}</div>
+                  <div class="muted">${formatStrengthDose(log)} · RPE ${log.rpe}</div>
                 </div>
                 <div class="log-meta">${log.note ? escapeHtml(log.note) : "力量"}</div>
               </div>
@@ -801,6 +835,12 @@ function setupLogForm() {
   const typeSelect = byId("logType");
   const strengthFields = byId("strengthFields");
   const cardioFields = byId("cardioFields");
+  const exerciseInput = byId("exercise");
+  const suggestions = byId("exerciseSuggestions");
+  const repsUnit = byId("repsUnit");
+  const repsLabel = byId("repsLabel");
+  const repsInput = byId("reps");
+  let repsUnitTouched = false;
 
   const syncLogType = () => {
     const isCardio = typeSelect.value === "cardio";
@@ -808,8 +848,73 @@ function setupLogForm() {
     cardioFields.hidden = !isCardio;
   };
 
+  const syncRepsUnit = () => {
+    const isSeconds = repsUnit.value === "sec";
+    repsLabel.textContent = isSeconds ? "时长（秒）" : "次数";
+    repsInput.placeholder = isSeconds ? "例如 60" : "例如 8";
+  };
+
+  const autoRepsUnit = () => {
+    const isTimeBased = isTimeBasedExerciseName(exerciseInput.value);
+    if (isTimeBased) {
+      repsUnit.value = "sec";
+    } else if (!repsUnitTouched) {
+      repsUnit.value = "reps";
+    }
+    syncRepsUnit();
+  };
+
+  const hideSuggestions = () => {
+    suggestions.hidden = true;
+    suggestions.innerHTML = "";
+  };
+
+  const showSuggestions = () => {
+    const query = exerciseInput.value.trim().toLowerCase();
+    if (!query) {
+      hideSuggestions();
+      return;
+    }
+    const matches = EXERCISE_SUGGESTIONS.filter((name) => name.toLowerCase().includes(query)).slice(0, 4);
+    if (!matches.length) {
+      hideSuggestions();
+      return;
+    }
+    suggestions.innerHTML = matches
+      .map(
+        (name) =>
+          `<button type="button" class="suggestion" data-value="${escapeHtml(name)}">${escapeHtml(name)}</button>`
+      )
+      .join("");
+    suggestions.hidden = false;
+  };
+
+  exerciseInput.addEventListener("input", () => {
+    showSuggestions();
+    autoRepsUnit();
+  });
+  exerciseInput.addEventListener("focus", () => {
+    if (exerciseInput.value.trim()) showSuggestions();
+  });
+  exerciseInput.addEventListener("blur", () => {
+    setTimeout(hideSuggestions, 150);
+  });
+  suggestions.addEventListener("click", (event) => {
+    const button = event.target.closest ? event.target.closest("button[data-value]") : null;
+    if (!button) return;
+    exerciseInput.value = button.dataset.value || "";
+    hideSuggestions();
+    autoRepsUnit();
+  });
+
+  repsUnit.addEventListener("change", () => {
+    repsUnitTouched = true;
+    syncRepsUnit();
+  });
+
   typeSelect.addEventListener("change", syncLogType);
   syncLogType();
+  syncRepsUnit();
 
   byId("logForm").addEventListener("submit", (event) => {
     event.preventDefault();
@@ -841,9 +946,35 @@ function setupLogForm() {
         note: byId("cardioNote").value.trim()
       });
     } else {
-      const exercise = byId("exercise").value.trim();
+      const exercise = exerciseInput.value.trim();
       if (!exercise) {
-        byId("exercise").focus();
+        exerciseInput.focus();
+        return;
+      }
+
+      const weightRaw = byId("weight").value.trim();
+      const repsRaw = repsInput.value.trim();
+      const setsRaw = byId("sets").value.trim();
+      const rpeRaw = byId("rpe").value.trim();
+      const weight = Number(weightRaw);
+      const reps = Number(repsRaw);
+      const sets = Number(setsRaw);
+      const rpe = Number(rpeRaw);
+
+      if (weightRaw === "" || !Number.isFinite(weight) || weight < 0) {
+        byId("weight").focus();
+        return;
+      }
+      if (repsRaw === "" || !Number.isFinite(reps) || reps < 1) {
+        repsInput.focus();
+        return;
+      }
+      if (setsRaw === "" || !Number.isFinite(sets) || sets < 1) {
+        byId("sets").focus();
+        return;
+      }
+      if (rpeRaw === "" || !Number.isFinite(rpe) || rpe < 1 || rpe > 10) {
+        byId("rpe").focus();
         return;
       }
 
@@ -854,10 +985,11 @@ function setupLogForm() {
         type: "strength",
         exercise,
         pattern: manualPattern === "auto" ? patternFor(exercise) : manualPattern,
-        weight: Number(byId("weight").value) || 0,
-        reps: Number(byId("reps").value) || 0,
-        sets: Number(byId("sets").value) || 1,
-        rpe: Number(byId("rpe").value) || 8,
+        weight,
+        reps,
+        repsUnit: repsUnit.value,
+        sets,
+        rpe,
         side: byId("side").value,
         pain: Number(byId("logPain").value) || 0,
         note: byId("logNote").value.trim()
@@ -871,7 +1003,10 @@ function setupLogForm() {
     renderSession();
     renderCalendar();
     byId("logForm").reset();
-    byId("rpe").value = 8;
+    repsUnitTouched = false;
+    repsUnit.value = "reps";
+    syncRepsUnit();
+    hideSuggestions();
     byId("cardioRpe").value = 6;
     syncLogType();
   });

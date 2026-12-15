@@ -98,6 +98,33 @@ h2 { margin: 0; font-size: 18px; letter-spacing: -0.02em; }
 .field small.hint { display: block; white-space: normal; margin-top: 6px; line-height: 1.4; }
 .load-reason { margin-top: 4px; font-size: 12px; line-height: 1.4; }
 
+.input-with-unit { display: flex; gap: 8px; }
+.input-with-unit input { flex: 1; min-width: 0; }
+.input-with-unit select { width: 72px; flex: 0 0 72px; }
+
+.suggestions {
+  margin-top: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  overflow: hidden;
+  max-height: 164px;
+  overflow-y: auto;
+}
+.suggestion {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  padding: 10px 12px;
+  text-align: left;
+  background: transparent;
+  color: var(--ink);
+  font-size: 14px;
+}
+.suggestion + .suggestion { border-top: 1px solid var(--line); }
+.suggestion:active { background: #f7f2ea; }
+
 input[type="number"], input[type="text"], select {
   width: 100%;
   border: 1px solid var(--line);

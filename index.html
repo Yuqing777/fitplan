@@ -9,7 +9,7 @@
   <title>FitPlan · 今天怎么练</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./styles.css?v=9" />
+  <link rel="stylesheet" href="./styles.css?v=10" />
 </head>
 <body>
   <div class="app-shell">
@@ -131,7 +131,7 @@
         <article class="card">
           <div class="card-head">
             <h2>记一组</h2>
-            <span class="hint">重量 × 次数 × RPE</span>
+            <span class="hint">重量 × 次数/秒 × RPE</span>
           </div>
           <form id="logForm">
             <label class="field">
@@ -145,23 +145,9 @@
             <div id="strengthFields">
               <label class="field">
                 <span>动作</span>
-                <input id="exercise" list="exerciseList" type="text" placeholder="直接输入动作，例如：腿举 / 哑铃卧推" />
-                <datalist id="exerciseList">
-                  <option value="深蹲"></option>
-                  <option value="卧推"></option>
-                  <option value="海豹划船"></option>
-                  <option value="罗马尼亚硬拉"></option>
-                  <option value="保加利亚分腿蹲"></option>
-                  <option value="腿举"></option>
-                  <option value="哈克深蹲"></option>
-                  <option value="哑铃卧推"></option>
-                  <option value="器械推胸"></option>
-                  <option value="引体向上"></option>
-                  <option value="高位下拉"></option>
-                  <option value="坐姿绳索划船"></option>
-                  <option value="面拉"></option>
-                </datalist>
-                <small class="hint">可以自己输入，下面只是常用建议，不是固定选项。</small>
+                <input id="exercise" type="text" autocomplete="off" placeholder="直接输入动作，例如：腿举 / 哑铃卧推" />
+                <div id="exerciseSuggestions" class="suggestions" hidden></div>
+                <small class="hint">输入后才显示最多 4 个建议；也可以完全自己输入。</small>
               </label>
               <div class="grid-2">
                 <label class="field">
@@ -184,21 +170,27 @@
               <div class="grid-2">
                 <label class="field">
                   <span>重量 kg</span>
-                  <input id="weight" type="number" min="0" step="0.5" value="100" inputmode="decimal" />
+                  <input id="weight" type="number" min="0" step="0.5" inputmode="decimal" placeholder="例如 100；自重填 0" />
                 </label>
                 <label class="field">
-                  <span>次数</span>
-                  <input id="reps" type="number" min="1" value="3" inputmode="numeric" />
+                  <span id="repsLabel">次数</span>
+                  <div class="input-with-unit">
+                    <input id="reps" type="number" min="1" inputmode="numeric" placeholder="例如 8" />
+                    <select id="repsUnit" aria-label="次数或时间单位">
+                      <option value="reps">次</option>
+                      <option value="sec">秒</option>
+                    </select>
+                  </div>
                 </label>
               </div>
               <div class="grid-2">
                 <label class="field">
                   <span>组数</span>
-                  <input id="sets" type="number" min="1" value="3" inputmode="numeric" />
+                  <input id="sets" type="number" min="1" inputmode="numeric" placeholder="例如 3" />
                 </label>
                 <label class="field">
                   <span>RPE</span>
-                  <input id="rpe" type="number" min="1" max="10" step="0.5" value="8" inputmode="decimal" />
+                  <input id="rpe" type="number" min="1" max="10" step="0.5" inputmode="decimal" placeholder="1-10" />
                 </label>
               </div>
               <div class="grid-2">
@@ -421,6 +413,6 @@
     </nav>
   </div>
 
-  <script src="./app.js?v=9" defer></script>
+  <script src="./app.js?v=10" defer></script>
 </body>
 </html>
