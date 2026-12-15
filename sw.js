@@ -1,9 +1,9 @@
-const CACHE_NAME = "fitplan-v8";
+const CACHE_NAME = "fitplan-v9";
 const ASSETS = [
   "./",
   "./index.html",
-  "./styles.css",
-  "./app.js",
+  "./styles.css?v=9",
+  "./app.js?v=9",
   "./manifest.webmanifest",
   "./icon.svg"
 ];
