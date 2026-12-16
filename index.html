@@ -9,7 +9,7 @@
   <title>FitPlan · 今天怎么练</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./styles.css?v=12" />
+  <link rel="stylesheet" href="./styles.css?v=13" />
 </head>
 <body>
   <div class="app-shell">
@@ -141,6 +141,12 @@
                 <option value="strength">力量训练</option>
                 <option value="cardio">有氧</option>
               </select>
+            </label>
+
+            <label class="field">
+              <span>训练日期</span>
+              <input id="logDate" type="date" />
+              <small class="hint">默认今天；忘了记录就选回那天补上，记录会按日期归档。</small>
             </label>
 
             <div id="strengthFields">
@@ -442,6 +448,6 @@
     </nav>
   </div>
 
-  <script src="./app.js?v=12" defer></script>
+  <script src="./app.js?v=13" defer></script>
 </body>
 </html>
