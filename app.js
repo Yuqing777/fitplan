@@ -666,7 +666,8 @@ function renderLogs() {
     return;
   }
 
-  list.innerHTML = state.logs
+  list.innerHTML = [...state.logs]
+    .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")))
     .slice(0, 10)
     .map((log) => {
       if (log.type === "cardio") {
@@ -767,6 +768,13 @@ function renderCalendarDay() {
     `);
   } else if (!rest) {
     parts.push('<p class="muted">没有记录。计划休息就标记为休息，不要直接空着。</p>');
+  }
+
+  if (iso <= todayISO()) {
+    const label = logs.length ? "继续补记这一天" : "补记这一天";
+    parts.push(
+      `<button class="secondary calendar-backfill" type="button" data-backfill="${iso}">${label}</button>`
+    );
   }
 
   byId("calendarDayDetail").innerHTML = parts.join("");
@@ -885,6 +893,18 @@ function setupCalendar() {
     calendarSelectedDate = todayISO();
     renderCalendar();
   });
+
+  byId("calendarDayDetail").addEventListener("click", (event) => {
+    const button = event.target.closest ? event.target.closest("[data-backfill]") : null;
+    if (!button) return;
+    const dateInput = byId("logDate");
+    if (!dateInput) return;
+    dateInput.value = button.dataset.backfill;
+    dateInput.max = todayISO();
+    const logTab = document.querySelector('.tab[data-view="log"]');
+    if (logTab) logTab.click();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
 }
 
 function setupTabs() {
@@ -955,7 +975,13 @@ function setupLogForm() {
   const repsUnit = byId("repsUnit");
   const repsLabel = byId("repsLabel");
   const repsInput = byId("reps");
+  const dateInput = byId("logDate");
   let repsUnitTouched = false;
+
+  if (dateInput) {
+    dateInput.value = todayISO();
+    dateInput.max = todayISO();
+  }
 
   const syncLogType = () => {
     const isCardio = typeSelect.value === "cardio";
@@ -1035,6 +1061,15 @@ function setupLogForm() {
     event.preventDefault();
     const type = typeSelect.value;
     const id = crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
+    const today = todayISO();
+    const logDate = dateInput?.value || today;
+    if (dateInput) {
+      dateInput.max = today;
+      if (logDate > today) {
+        dateInput.focus();
+        return;
+      }
+    }
 
     if (type === "cardio") {
       const exercise = byId("cardioName").value.trim();
@@ -1050,7 +1085,7 @@ function setupLogForm() {
 
       state.logs.unshift({
         id,
-        date: todayISO(),
+        date: logDate,
         type: "cardio",
         exercise,
         duration,
@@ -1096,7 +1131,7 @@ function setupLogForm() {
       const manualPattern = byId("logPattern").value;
       state.logs.unshift({
         id,
-        date: todayISO(),
+        date: logDate,
         type: "strength",
         exercise,
         pattern: manualPattern === "auto" ? patternFor(exercise) : manualPattern,
@@ -1114,7 +1149,7 @@ function setupLogForm() {
       if (mainKey) maybeAdjustMainTM(mainKey);
     }
 
-    state.restDays = (state.restDays || []).filter((day) => day.date !== todayISO());
+    state.restDays = (state.restDays || []).filter((day) => day.date !== logDate);
     saveState();
     normalizeSession();
     renderLogs();
@@ -1124,6 +1159,10 @@ function setupLogForm() {
     renderTrainingMax();
     renderTmNotice();
     byId("logForm").reset();
+    if (dateInput) {
+      dateInput.value = logDate;
+      dateInput.max = todayISO();
+    }
     repsUnitTouched = false;
     repsUnit.value = "reps";
     syncRepsUnit();
